@@ -129,6 +129,7 @@ html,body{height:100%;overflow:hidden;font-family:'Microsoft YaHei','微軟正�
       <div class="dd-item" onclick="ERP.openModule('purchase-report')">進貨報表</div>
     </div>
     <div class="dropdown-menu" id="dd-sales">
+      <div class="dd-item" onclick="ERP.openModule('quote')">報價系統（雲端）</div>
       <div class="dd-item" onclick="ERP.openModule('sales-order')">銷貨訂單</div>
       <div class="dd-item" onclick="ERP.openModule('sales-delivery')">銷貨出貨</div>
       <div class="dd-item" onclick="ERP.openModule('sales-return')">銷貨退回</div>
@@ -301,6 +302,7 @@ const ERP = (() => {
   const REG = {
     // ── 已建立 ──────────────────────────────────────
     'inventory'        :{ label:'庫存管理',   load: loadInventory },
+    'quote'            :{ label:'報價系統',   load: p=>iframeLoad(p,'報價系統.html') },
 
     // ── 基本資料（待建立）────────────────────────────
     'customer'         :{ label:'客戶資料',   load: loadCustomer },

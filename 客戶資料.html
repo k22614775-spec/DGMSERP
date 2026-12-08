@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="UTF-8"><title>誼冠鋼品 ERP - 客戶資料</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font:12px 'Microsoft YaHei',Arial,sans-serif;background:#d4d0c8;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+.bar{display:flex;gap:4px;align-items:center;padding:3px 4px;border-bottom:1px solid #808080;background:#d4d0c8;flex-wrap:wrap}
+button{font:inherit;padding:2px 10px;background:#d4d0c8;border:1px solid;border-color:#fff #404040 #404040 #fff;cursor:pointer}
+button:active{border-color:#404040 #fff #fff #404040}
+input,select,textarea{font:inherit;padding:1px 3px;border:1px solid #808080;background:#fff}
+#main{flex:1;display:flex;min-height:0}
+#grid-wrap{flex:1;overflow:auto;background:#fff;border-right:1px solid #808080}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:#d4d0c8;border:1px solid #808080;padding:2px 6px;text-align:left;white-space:nowrap}
+td{border:1px solid #c0c0c0;padding:1px 6px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+tr.sel td{background:#000080;color:#fff}
+tr.dirty td:first-child{border-left:3px solid #c00}
+#form{width:340px;overflow:auto;padding:6px;background:#ece9d8}
+#form label{display:block;margin-top:5px;color:#333}
+#form input,#form textarea{width:100%}
+#form .req{color:#c00}
+#status{padding:2px 6px;border-top:1px solid #808080;background:#d4d0c8;display:flex;gap:12px}
+#sync-state.ok{color:#060}#sync-state.err{color:#c00}
+dialog{padding:12px;border:2px solid #000080;min-width:420px}
+dialog h3{margin-bottom:8px}dialog pre{max-height:200px;overflow:auto;background:#f4f4f4;padding:4px;margin:6px 0}
+</style></head><body><div id="app">
+<div class="bar">
+  <button onclick="newRow()">新增</button>
+  <button onclick="saveRow()">儲存到雲端</button>
+  <button onclick="delRow()">刪除</button>
+  <span style="width:8px"></span>
+  <button onclick="pull()" title="從雲端重新載入">⟳ 從雲端更新</button>
+  <button onclick="pushDirty()" title="把本機已改但尚未上傳的資料送上雲端">⇧ 上傳待同步</button>
+  <button onclick="document.getElementById('file').click()" title="匯入客戶系統匯出的 Excel / CSV，依公司編號合併到雲端">⇪ 匯入客戶系統檔案</button>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importFile(this.files[0]);this.value=''">
+  <button onclick="exportXlsx()">匯出 Excel</button>
+  <span style="flex:1"></span>
+  搜尋 <input id="q" oninput="render()" placeholder="編號/名稱/統編/電話" style="width:180px">
+</div>
+<div id="main"><div id="grid-wrap"><table id="grid"></table></div><div id="form"></div></div>
+<div id="status"><span id="sync-state">未連線</span><span id="count"></span><span id="msg"></span></div>
+</div>
+<dialog id="dlg"><h3 id="dlg-t"></h3><div id="dlg-b"></div><pre id="dlg-log"></pre>
+<div style="text-align:right"><button id="dlg-ok">確定</button> <button onclick="dlg.close()">取消</button></div></dialog>
+<script>
+const DEFAULT_URL='https://odivpktrlmqaoyvsnncg.supabase.co';
+const DEFAULT_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaXZwa3RybG1xYW95dnNubmNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMjM4NDcsImV4cCI6MjA5MzY5OTg0N30.9jce1gb4eBZ-512aNcKXvtY0Flqwp0QDX5mLOsh4rMg';
+const T='customers', PK='公司編號', CACHE='erp_customers_cache', DIRTY='erp_customers_dirty';
+const COLS=['公司編號','公司名稱','簡稱','統一編號','負責人','連絡人','電話','傳真','手機','Email','公司地址','送貨地址','付款條件','稅金狀況','業務編號','備註'];
+const GRID=['公司編號','簡稱','公司名稱','統一編號','連絡人','電話','手機','業務編號'];
+const $=id=>document.getElementById(id), dlg=$('dlg');
+const SB=window.supabase.createClient(localStorage.erp_url||DEFAULT_URL,localStorage.erp_key||DEFAULT_KEY,{auth:{persistSession:false}});
+let rows=[], sel=null, dirty=new Set(JSON.parse(localStorage[DIRTY]||'[]'));
+const msg=t=>$('msg').textContent=t;
+function state(t,c){const e=$('sync-state');e.textContent=t;e.className=c||''}
+function persist(){localStorage[CACHE]=JSON.stringify(rows);localStorage[DIRTY]=JSON.stringify([...dirty])}
+const clean=r=>{const o={};COLS.forEach(c=>{if(r[c]!==undefined&&r[c]!=='')o[c]=String(r[c]).trim();else o[c]=null});o.異動時間=new Date().toISOString();return o};
+
+async function pull(){
+  state('同步中…');
+  try{
+    let all=[],from=0;
+    for(;;){const{data,error}=await SB.from(T).select('*').order(PK).range(from,from+999);
+      if(error)throw error;all=all.concat(data);if(data.length<1000)break;from+=1000}
+    const local=new Map(rows.map(r=>[r[PK],r]));
+    // 本機待上傳的資料優先保留，其餘以雲端為準
+    rows=all.map(r=>dirty.has(r[PK])&&local.has(r[PK])?local.get(r[PK]):r);
+    dirty.forEach(k=>{if(!rows.find(r=>r[PK]===k)&&local.has(k))rows.push(local.get(k))});
+    persist();state('已連線 · 雲端 '+all.length+' 筆'+(dirty.size?'，待上傳 '+dirty.size:''),'ok');
+  }catch(e){
+    rows=JSON.parse(localStorage[CACHE]||'[]');
+    state('離線（使用本機快取）：'+(e.message||e),'err');
+    if(/relation|does not exist|schema cache/.test(e.message||''))msg('請先在 Supabase 執行 sql/schema.sql 建立資料表');
+  }
+  render();
+}
+async function upsertBatch(list){
+  for(let i=0;i<list.length;i+=500){
+    const{error}=await SB.from(T).upsert(list.slice(i,i+500),{onConflict:PK});if(error)throw error}
+}
+async function pushDirty(){
+  const list=rows.filter(r=>dirty.has(r[PK])).map(r=>clean(r));
+  if(!list.length){msg('沒有待上傳的資料');return}
+  try{await upsertBatch(list);dirty.clear();persist();msg('已上傳 '+list.length+' 筆');pull()}
+  catch(e){msg('上傳失敗：'+(e.message||e));state('上傳失敗','err')}
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=rows.filter(r=>!q||COLS.some(c=>String(r[c]??'').toLowerCase().includes(q)));
+  $('grid').innerHTML='<tr>'+GRID.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+
+    list.slice(0,1000).map(r=>'<tr class="'+(sel===r[PK]?'sel ':'')+(dirty.has(r[PK])?'dirty':'')+'" onclick="pick(\''+encodeURIComponent(r[PK])+'\')">'+
+      GRID.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'</tr>').join('');
+  $('count').textContent='顯示 '+Math.min(list.length,1000)+' / '+rows.length+' 筆';
+  renderForm();
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function pick(k){sel=decodeURIComponent(k);render()}
+function renderForm(){
+  const r=rows.find(x=>x[PK]===sel);
+  if(!r){$('form').innerHTML='<div style="color:#666">選擇左側客戶，或按「新增」</div>';return}
+  $('form').innerHTML=COLS.map(c=>'<label>'+c+(c===PK||c==='公司名稱'?'<span class="req"> *</span>':'')+
+    (c==='備註'?'<textarea rows="3" data-c="'+c+'">':'<input data-c="'+c+'" value="')+esc(r[c]??'')+(c==='備註'?'</textarea>':'"'+(c===PK&&!r._new?' readonly':'')+'>')+'</label>').join('');
+  $('form').querySelectorAll('[data-c]').forEach(el=>el.oninput=()=>{r[el.dataset.c]=el.value;dirty.add(r[PK]);persist()});
+}
+function newRow(){
+  const n=rows.map(r=>parseInt(String(r[PK]).replace(/\D/g,''))||0).reduce((a,b)=>Math.max(a,b),0)+1;
+  const r={_new:true};r[PK]='C'+String(n).padStart(5,'0');rows.unshift(r);sel=r[PK];render()
+}
+async function saveRow(){
+  const r=rows.find(x=>x[PK]===sel);if(!r)return;
+  if(!r[PK]||!r.公司名稱){msg('公司編號、公司名稱必填');return}
+  try{const o=clean(r);o.來源=r._new?'web':undefined;if(!o.來源)delete o.來源;
+    await upsertBatch([o]);delete r._new;dirty.delete(r[PK]);persist();msg('已儲存：'+r[PK]);state('已同步','ok');render()}
+  catch(e){dirty.add(r[PK]);persist();msg('儲存失敗，已保留在本機待上傳：'+(e.message||e));state('離線','err')}
+}
+async function delRow(){
+  const r=rows.find(x=>x[PK]===sel);if(!r||!confirm('刪除 '+r[PK]+' '+(r.公司名稱||'')+'？（雲端同步刪除）'))return;
+  try{if(!r._new){const{error}=await SB.from(T).delete().eq(PK,r[PK]);if(error)throw error}
+    rows=rows.filter(x=>x!==r);dirty.delete(r[PK]);sel=null;persist();render()}catch(e){msg('刪除失敗：'+(e.message||e))}
+}
+// ── 匯入：客戶系統匯出檔（Excel/CSV），欄名對應 COLS，常見別名一併處理 ──
+const ALIAS={'客戶編號':'公司編號','編號':'公司編號','客戶名稱':'公司名稱','名稱':'公司名稱','公司全名':'公司名稱','客戶簡稱':'簡稱','統編':'統一編號','聯絡人':'連絡人','聯絡電話':'電話','連絡電話':'電話','TEL':'電話','FAX':'傳真','地址':'公司地址','送貨地點':'送貨地址','E-mail':'Email','EMAIL':'Email','業務':'業務編號'};
+async function importFile(f){
+  if(!f)return;
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  const data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  const list=data.map(o=>{const r={};for(const k in o){const c=ALIAS[k.trim()]||k.trim();if(COLS.includes(c))r[c]=o[k]}return r}).filter(r=>r[PK]);
+  const cloud=new Map(rows.map(r=>[r[PK],r]));
+  let add=0,upd=0,same=0;
+  list.forEach(r=>{const o=cloud.get(String(r[PK]));if(!o)add++;else if(COLS.some(c=>r[c]!==undefined&&String(r[c]).trim()!==String(o[c]??'')))upd++;else same++});
+  $('dlg-t').textContent='匯入 '+f.name;
+  $('dlg-b').innerHTML='讀到 <b>'+list.length+'</b> 筆有公司編號的資料<br>新增 <b>'+add+'</b>、更新 <b>'+upd+'</b>、相同 <b>'+same+'</b><br>不在檔案內的雲端客戶<b>不會被刪除</b>。';
+  $('dlg-log').textContent=data.length&&!list.length?'找不到「公司編號」欄。檔案欄名：'+Object.keys(data[0]).join('、'):'';
+  $('dlg-ok').onclick=async()=>{
+    try{const up=list.map(r=>{const o=clean(r);o.來源='local-sync';return o});
+      await upsertBatch(up);dlg.close();msg('同步完成：新增 '+add+'、更新 '+upd);pull()}
+    catch(e){$('dlg-log').textContent='失敗：'+(e.message||e)}};
+  dlg.showModal();
+}
+function exportXlsx(){
+  const ws=XLSX.utils.json_to_sheet(rows.map(r=>{const o={};COLS.forEach(c=>o[c]=r[c]??'');return o}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'客戶資料');XLSX.writeFile(wb,'客戶資料_'+new Date().toISOString().slice(0,10)+'.xlsx')
+}
+window.addEventListener('online',()=>dirty.size&&pushDirty());
+rows=JSON.parse(localStorage[CACHE]||'[]');render();pull();
+</script></body></html>
