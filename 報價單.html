@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>誼冠鋼品 ERP - 報價單</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+/* ===== RESET & BASE ===== */
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Microsoft YaHei','微軟正黑體','Arial',sans-serif;font-size:12px;}
+html{height:100%;}
+body{height:100vh;overflow:hidden;background:#f0f0f0;color:#000;
+  display:flex;flex-direction:column;}
+
+/* ===== TOP NAV BAR ===== */
+#top-nav{
+  display:flex;align-items:center;height:26px;padding:0 4px;gap:3px;flex-shrink:0;
+  background:#d4d0c8;
+  border-bottom:1px solid #808080;box-shadow:0 -1px 0 #fff inset;
+}
+.nav-title{color:#000080;font-weight:bold;font-size:12px;margin-right:6px;letter-spacing:0.5px;}
+.nav-btn{
+  background:#d4d0c8;
+  border:1px solid;border-color:#ffffff #808080 #808080 #ffffff;
+  padding:1px 8px;cursor:pointer;height:20px;
+}
+.nav-btn:hover{background:#dedad4;}
+.nav-btn:active{border-color:#808080 #ffffff #ffffff #808080;background:#c8c5be;}
+.nav-spacer{flex:1;}
+.shortcut-hint{color:#000080;font-size:11px;}
+
+/* ===== TOOLBAR ===== */
+#toolbar{
+  display:flex;align-items:center;gap:3px;padding:2px 4px;flex-shrink:0;flex-wrap:wrap;
+  background:#d4d0c8;border-bottom:1px solid #808080;
+}
+.tool-btn{
+  background:#d4d0c8;
+  border:1px solid;border-color:#ffffff #808080 #808080 #ffffff;
+  padding:1px 10px;cursor:pointer;height:20px;white-space:nowrap;
+}
+.tool-btn:hover{background:#dedad4;}
+.tool-btn:active{border-color:#808080 #ffffff #ffffff #808080;background:#c8c5be;}
+.tool-btn:disabled{color:#808080;cursor:default;background:#d4d0c8;}
+.tool-btn.danger{color:#aa0000;}
+.tool-btn.danger:disabled{color:#b09090;}
+.toolbar-sep{width:1px;height:16px;background:#808080;margin:0 2px;}
+#dirty-flag{color:#cc0000;font-weight:bold;display:none;}
+#lock-flag{color:#8b4500;font-weight:bold;}
+
+/* ===== BANNER ===== */
+#banner{
+  background:#fffacd;border-bottom:1px solid #c8b400;
+  padding:2px 8px;font-size:11px;color:#7a5c00;display:none;
+  flex-shrink:0;text-align:center;box-shadow:inset 0 -1px 0 #e8d000;
+}
+#banner.err{background:#ffe0e0;border-bottom-color:#c05050;color:#7a0000;box-shadow:inset 0 -1px 0 #e08080;}
+
+/* ===== FORM PANEL — CSS Grid 6 欄 ===== */
+#form-panel{
+  display:grid;grid-template-columns:repeat(6,1fr);
+  grid-auto-rows:minmax(21px,auto);
+  column-gap:8px;row-gap:3px;
+  padding:4px 8px;background:#f0f0f0;
+  border-bottom:2px solid #808080;flex-shrink:0;
+}
+.fc{display:flex;align-items:center;gap:3px;min-width:0;overflow:hidden;}
+.fc-2{grid-column:span 2;}
+.fc-3{grid-column:span 3;}
+.fc-6{grid-column:span 6;}
+.fc .finput{flex:1;min-width:0;width:auto !important;}
+.flabel{color:#000080;font-weight:bold;white-space:nowrap;flex-shrink:0;}
+.flabel.req{color:#cc0000;}
+.fbtn{
+  background:#d4d0c8;
+  border:1px solid;border-color:#fff #808080 #808080 #fff;
+  width:20px;height:17px;cursor:pointer;
+  font-size:10px;padding:0;margin:0 2px 0 1px;
+  flex-shrink:0;line-height:15px;
+}
+.fbtn:hover{background:#dedad4;}
+.fbtn:active{border-color:#808080 #fff #fff #808080;background:#c8c5be;}
+.fbtn:disabled{color:#808080;cursor:default;}
+.finput{
+  background:#ffffff;
+  border-top:1px solid #808080;border-left:1px solid #808080;
+  border-right:1px solid #dfdfdf;border-bottom:1px solid #dfdfdf;
+  padding:0 3px;height:17px;min-width:50px;
+}
+.finput:focus{background:#ffffe0;outline:none;border-color:#000080 #a0a0a0 #a0a0a0 #000080;}
+.finput[readonly],.finput:disabled{background:#f0f0f0;color:#444;border-color:#c0c0c0;}
+select.finput{height:18px;padding:0 2px;}
+.fdivider{color:#666;margin:0 1px;}
+
+/* ===== SUB TABS ===== */
+#sub-tabs{
+  display:flex;background:#d4d0c8;
+  border-bottom:2px solid #808080;padding:2px 4px 0;gap:2px;flex-shrink:0;
+}
+.sub-tab{
+  padding:1px 12px;border:1px solid #808080;border-bottom:none;
+  cursor:pointer;background:#b8b4ac;border-radius:3px 3px 0 0;
+  margin-bottom:-2px;color:#333;
+}
+.sub-tab.active{background:#f0f0f0;font-weight:bold;border-bottom:2px solid #f0f0f0;z-index:1;color:#000;}
+
+/* ===== CONTENT & PANELS ===== */
+#content{display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:0;}
+.tab-panel{display:none;flex:1;min-height:0;overflow:hidden;flex-direction:column;}
+.tab-panel.active{display:flex;}
+
+/* ===== 明細工具列 / 合計列 ===== */
+.panel-bar{
+  display:flex;align-items:center;gap:3px;padding:2px 4px;flex-shrink:0;
+  background:#e4e0d8;border-bottom:1px solid #a0a0a0;
+}
+.panel-bar .hint{color:#666;font-size:11px;margin-left:8px;}
+#totals{
+  display:flex;gap:14px;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+  padding:3px 8px;background:#d4d0c8;border-top:2px solid #808080;flex-shrink:0;
+  box-shadow:inset 0 1px 0 #fff;
+}
+.tot-item{display:flex;gap:4px;align-items:center;}
+.tot-lbl{color:#000080;font-weight:bold;}
+.tot-val{
+  min-width:84px;text-align:right;background:#fff;height:18px;line-height:16px;padding:0 5px;
+  border:1px solid;border-color:#808080 #dfdfdf #dfdfdf #808080;
+}
+.tot-val.big{font-weight:bold;}
+.tot-val.neg{color:#cc0000;}
+
+/* ===== DATA GRID ===== */
+.grid-wrap{flex:1;min-height:0;overflow:auto;background:#fffff0;}
+.data-grid{border-collapse:collapse;width:max-content;min-width:100%;}
+.data-grid thead th{
+  position:sticky;top:0;z-index:5;
+  background:#d4d0c8;
+  border:1px solid #808080;padding:1px 4px;
+  white-space:nowrap;color:#000080;font-weight:bold;
+  box-shadow:inset 1px 1px 0 #ffffff,inset -1px -1px 0 #a0a0a0;
+  user-select:none;
+}
+.data-grid thead th.req{color:#cc0000;}
+.data-grid tbody td{
+  border-right:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;
+  height:19px;padding:0;white-space:nowrap;overflow:hidden;background:#fffff0;
+}
+.data-grid tbody tr:hover td{background:#ddeeff;}
+.data-grid tbody tr.selected td{background:#bcd6f0 !important;}
+.row-num-td{
+  min-width:28px;text-align:center;background:#e8e4dc !important;
+  color:#888;border-right:1px solid #b0b0b0 !important;font-size:10px;cursor:default;
+}
+.data-grid tbody tr.selected .row-num-td{background:#7fa9d6 !important;color:#fff !important;}
+.data-grid td input,.data-grid td select{
+  width:100%;height:100%;min-height:18px;border:none;background:transparent;
+  outline:none;font-size:12px;padding:0 3px;color:#000;
+}
+.data-grid td input.num{text-align:right;}
+.data-grid td input[type=date].empty:not(:focus){color:transparent;}
+.data-grid td input:focus,.data-grid td select:focus{background:#ffffe0 !important;}
+.data-grid td.calc input{background:#f2f0e0;color:#000080;}
+.data-grid td.calc input.neg{color:#cc0000;}
+.data-grid td input[readonly]{cursor:default;}
+.data-grid td input:disabled,.data-grid td select:disabled{color:#444;}
+#lines-grid{table-layout:fixed;width:100%;min-width:1402px;}
+.no-data{color:#888;padding:8px;font-style:italic;text-align:center;}
+
+/* 清單 */
+#list-grid tbody tr{cursor:default;}
+#list-grid tbody td{padding:0 5px;}
+#list-grid td.r{text-align:right;}
+.st-1{color:#555;} .st-2{color:#000080;} .st-3{color:#006400;font-weight:bold;}
+.st-4{color:#a05000;} .st-5{color:#999;text-decoration:line-through;}
+.overdue{color:#cc0000;font-weight:bold;}
+.filter-bar{
+  display:flex;align-items:center;gap:6px;padding:3px 6px;flex-shrink:0;flex-wrap:wrap;
+  background:#e4e0d8;border-bottom:1px solid #a0a0a0;
+}
+.filter-bar label{color:#000080;font-weight:bold;}
+.filter-bar .finput{width:auto;}
+
+/* 條文 */
+#terms-wrap{flex:1;min-height:0;padding:6px 8px;display:flex;flex-direction:column;gap:4px;background:#f0f0f0;}
+#h_條文{
+  flex:1;min-height:0;width:100%;resize:none;padding:4px;line-height:1.6;
+  border-top:1px solid #808080;border-left:1px solid #808080;
+  border-right:1px solid #dfdfdf;border-bottom:1px solid #dfdfdf;background:#fff;
+}
+#h_條文:focus{background:#ffffe0;outline:none;}
+#h_條文:disabled{background:#f0f0f0;color:#444;}
+
+/* ===== STATUS BAR ===== */
+#status-bar{
+  background:#d4d0c8;border-top:2px solid #808080;box-shadow:inset 0 1px 0 #ffffff;
+  padding:1px 8px;display:flex;justify-content:space-between;align-items:center;
+  flex-shrink:0;height:20px;
+}
+#row-count{color:#000080;font-size:11px;}
+
+/* ===== MODAL ===== */
+.modal-bg{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:900;
+  align-items:center;justify-content:center;
+}
+.modal-bg.open{display:flex;}
+.modal-box{
+  background:#f0f0f0;border:2px solid #808080;
+  box-shadow:4px 4px 12px rgba(0,0,0,.6);
+  display:flex;flex-direction:column;max-height:90vh;max-width:96vw;
+}
+.modal-titlebar{
+  background:#000080;color:#fff;padding:3px 8px;
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0;cursor:default;
+}
+.modal-close-btn{
+  background:#d4d0c8;border:1px solid;border-color:#fff #808080 #808080 #fff;
+  color:#000;width:16px;height:14px;font-size:10px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-weight:bold;
+}
+.modal-body{padding:6px;overflow:auto;flex:1;}
+.modal-search-row{display:flex;gap:4px;margin-bottom:4px;}
+.modal-search-row input{flex:1;border:1px solid #808080;padding:1px 4px;height:20px;}
+#lookup-grid tbody tr{cursor:pointer;}
+#lookup-grid tbody tr.selected td{background:#4d8ec9 !important;color:#fff;}
+#lookup-grid tbody td{padding:1px 5px;}
+
+/* 設定 */
+.cfg-row{display:flex;align-items:center;margin-bottom:6px;}
+.cfg-label{color:#000080;font-weight:bold;width:130px;flex-shrink:0;}
+.cfg-input{flex:1;border:1px solid #808080;padding:1px 4px;height:20px;font-size:12px;min-width:0;}
+.cfg-input:focus{background:#ffffe0;outline:1px solid #000080;}
+textarea.cfg-input{height:54px;resize:vertical;padding:3px 4px;line-height:1.5;}
+.cfg-sec{color:#000080;font-weight:bold;margin:8px 0 6px;border-bottom:1px solid #a0a0a0;padding-bottom:2px;}
+.cfg-btns{display:flex;gap:4px;margin-top:10px;justify-content:center;}
+.cfg-btn{
+  background:#d4d0c8;border:1px solid;border-color:#ffffff #808080 #808080 #ffffff;
+  padding:2px 16px;cursor:pointer;height:22px;
+}
+.cfg-btn:hover{background:#dedad4;}
+.cfg-btn:active{border-color:#808080 #ffffff #ffffff #808080;background:#c8c5be;}
+.cfg-btn.primary{background:#4060a0;color:#fff;border-color:#80a0e0 #204080 #204080 #80a0e0;}
+.cfg-btn.primary:hover{background:#4d6db5;}
+.cfg-note{font-size:11px;color:#666;margin-top:8px;padding:4px;background:#ffffd0;border:1px solid #c0c000;line-height:1.5;}
+
+/* ===== LOADING / TOAST ===== */
+#loading{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:9999;align-items:center;justify-content:center;}
+#loading.show{display:flex;}
+.loading-box{background:#fff;border:2px solid #000080;padding:16px 32px;font-size:13px;box-shadow:4px 4px 8px rgba(0,0,0,.5);}
+#toast-wrap{position:fixed;bottom:28px;right:12px;z-index:9998;display:flex;flex-direction:column;gap:4px;pointer-events:none;}
+.toast{color:#fff;padding:4px 12px;border-radius:2px;box-shadow:1px 1px 4px rgba(0,0,0,.4);transition:opacity .3s;}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:#e0dcd4;}
+::-webkit-scrollbar-thumb{background:#b0aca4;border:1px solid #888;}
+::-webkit-scrollbar-thumb:hover{background:#a0a0a0;}
+::-webkit-scrollbar-corner{background:#e0dcd4;}
+
+/* ===== 預覽列印（螢幕）===== */
+#preview-modal .modal-box{width:880px;height:92vh;}
+#preview-modal .modal-body{background:#808080;padding:12px;}
+.pv-actions{display:flex;gap:4px;padding:4px 6px;background:#d4d0c8;border-bottom:1px solid #808080;flex-shrink:0;align-items:center;}
+.pv-actions .hint{margin-left:8px;color:#666;font-size:11px;}
+.sheet{background:#fff;width:794px;max-width:100%;margin:0 auto;padding:36px 42px 40px;color:#000;box-shadow:2px 2px 8px rgba(0,0,0,.5);}
+.sheet *{font-size:12px;}
+.sheet .co-name{font-size:20px;font-weight:bold;text-align:center;letter-spacing:2px;}
+.sheet .co-info{text-align:center;font-size:11px;color:#333;margin-top:3px;}
+.sheet .doc-title{font-size:22px;font-weight:bold;text-align:center;letter-spacing:14px;margin:12px 0 10px;}
+.sheet table{border-collapse:collapse;width:100%;}
+.sheet .meta{margin-bottom:6px;}
+.sheet .meta td{padding:2px 4px;vertical-align:top;line-height:1.5;}
+.sheet .meta .k{color:#444;white-space:nowrap;width:1%;}
+.sheet .items th{border:1px solid #000;background:#ececec;padding:3px 4px;font-weight:bold;}
+.sheet .items td{border:1px solid #555;padding:3px 4px;vertical-align:top;line-height:1.45;}
+.sheet .items thead{display:table-header-group;}
+.sheet .items tr{page-break-inside:avoid;}
+.sheet .r{text-align:right;} .sheet .c{text-align:center;}
+.sheet .sub{display:block;color:#555;font-size:10.5px;}
+.sheet .tot-box{width:280px;margin:8px 0 0 auto;}
+.sheet .tot-box td{padding:2px 4px;border-bottom:1px solid #bbb;}
+.sheet .tot-box tr.grand td{font-weight:bold;border-top:1px solid #000;border-bottom:2px solid #000;font-size:13px;}
+.sheet .cn-amt{margin-top:6px;text-align:right;}
+.sheet .terms{white-space:pre-wrap;margin-top:12px;border-top:1px solid #000;padding-top:6px;line-height:1.7;font-size:11px;}
+.sheet .terms b{font-size:12px;}
+.sheet .remark{margin-top:8px;line-height:1.6;white-space:pre-wrap;}
+.sheet .sign{display:flex;gap:20px;margin-top:22px;page-break-inside:avoid;}
+.sheet .sign>div{flex:1;border:1px solid #000;height:74px;padding:4px 6px;}
+
+@media print{
+  @page{size:A4;margin:12mm;}
+  html,body{height:auto !important;overflow:visible !important;background:#fff !important;display:block !important;}
+  body>*:not(#preview-modal){display:none !important;}
+  #preview-modal{position:static !important;display:block !important;background:none !important;}
+  #preview-modal .modal-box{width:auto !important;height:auto !important;max-height:none !important;max-width:none !important;border:none;box-shadow:none;background:#fff;}
+  #preview-modal .modal-titlebar,#preview-modal .pv-actions{display:none !important;}
+  #preview-modal .modal-body{overflow:visible !important;padding:0 !important;background:#fff !important;}
+  .sheet{width:auto;max-width:none;margin:0 2px 0 0;padding:0;box-shadow:none;}   /* 右側留 2px：邊框貼頁緣時會被裁掉半條線 */
+}
+</style>
+</head>
+<body>
+
+<!-- ===== TOP NAV ===== -->
+<div id="top-nav">
+  <span class="nav-title">【報價單 · 登入者: SYSTEM|SYSTEM】</span>
+  <div class="nav-spacer"></div>
+  <span class="shortcut-hint">Ctrl+N: 新增 &nbsp;|&nbsp; Ctrl+S: 儲存 &nbsp;|&nbsp; Ctrl+P: 預覽列印 &nbsp;|&nbsp; Ctrl+Enter: 新增列 &nbsp;|&nbsp; F2: 查詢</span>
+  &nbsp;
+  <button class="nav-btn" onclick="openSettings()">⚙ 連線設定</button>
+  <button class="nav-btn" onclick="refreshAll()">↻ 重新整理</button>
+</div>
+
+<div id="content">
+
+  <div id="banner"></div>
+
+  <!-- ===== TOOLBAR ===== -->
+  <div id="toolbar">
+    <button class="tool-btn" title="Ctrl+N" onclick="newQuote()">＋ 新增</button>
+    <button class="tool-btn" title="Ctrl+S" onclick="saveQuote()">💾 儲存</button>
+    <button class="tool-btn danger" id="btn-del" onclick="deleteQuote()">✕ 刪除</button>
+    <button class="tool-btn" onclick="copyQuote()">⧉ 複製</button>
+    <div class="toolbar-sep"></div>
+    <button class="tool-btn" onclick="navQuote(-1)">◀ 上一筆</button>
+    <button class="tool-btn" onclick="navQuote(1)">下一筆 ▶</button>
+    <div class="toolbar-sep"></div>
+    <button class="tool-btn" id="btn-convert" onclick="toOrder()">➜ 轉訂單</button>
+    <button class="tool-btn" title="Ctrl+P" onclick="openPreview()">🖨 預覽列印</button>
+    <button class="tool-btn" onclick="exportCsv()">⬇ 匯出清單 CSV</button>
+    <div class="toolbar-sep"></div>
+    <span id="dirty-flag">● 有未儲存的變更</span>
+    <span id="lock-flag"></span>
+  </div>
+
+  <!-- ===== FORM PANEL（表頭）===== -->
+  <div id="form-panel">
+    <!-- Row 1 -->
+    <div class="fc">
+      <span class="flabel">報價單號</span>
+      <input class="finput" id="h_報價單號" readonly tabindex="-1">
+    </div>
+    <div class="fc">
+      <span class="flabel req">日期</span>
+      <input class="finput" type="date" id="h_日期" data-h="日期">
+    </div>
+    <div class="fc">
+      <span class="flabel">有效期限</span>
+      <input class="finput" type="date" id="h_有效期限" data-h="有效期限">
+    </div>
+    <div class="fc">
+      <span class="flabel">狀態</span>
+      <select class="finput" id="h_狀態" data-h="狀態">
+        <option value="1">1.草稿</option>
+        <option value="2">2.已送出</option>
+        <option value="3">3.已成交</option>
+        <option value="4">4.已失效</option>
+        <option value="5">5.作廢</option>
+      </select>
+    </div>
+    <div class="fc">
+      <span class="flabel">業務編號</span>
+      <input class="finput" id="h_業務編號" data-h="業務編號">
+    </div>
+    <div class="fc">
+      <span class="flabel">轉訂單號</span>
+      <input class="finput" id="h_轉訂單單號" data-h="轉訂單單號" data-ro="1" readonly tabindex="-1">
+    </div>
+
+    <!-- Row 2 -->
+    <div class="fc">
+      <span class="flabel">客戶編號</span>
+      <input class="finput" id="h_公司編號" data-h="公司編號">
+      <button class="fbtn" id="btn-cust" title="F2 查詢客戶" onclick="openCustLookup()">…</button>
+    </div>
+    <div class="fc fc-2">
+      <span class="flabel req">客戶名稱</span>
+      <input class="finput" id="h_客戶名稱" data-h="客戶名稱">
+    </div>
+    <div class="fc">
+      <span class="flabel">連絡人</span>
+      <input class="finput" id="h_連絡人" data-h="連絡人">
+    </div>
+    <div class="fc">
+      <span class="flabel">連絡電話</span>
+      <input class="finput" id="h_連絡電話" data-h="連絡電話">
+    </div>
+    <div class="fc">
+      <span class="flabel">傳真</span>
+      <input class="finput" id="h_傳真號碼" data-h="傳真號碼">
+    </div>
+
+    <!-- Row 3 -->
+    <div class="fc fc-3">
+      <span class="flabel">公司地址</span>
+      <input class="finput" id="h_公司地址" data-h="公司地址">
+    </div>
+    <div class="fc">
+      <span class="flabel">統一編號</span>
+      <input class="finput" id="h_統一編號" data-h="統一編號">
+    </div>
+    <div class="fc">
+      <span class="flabel">客戶單號</span>
+      <input class="finput" id="h_客戶單號" data-h="客戶單號">
+    </div>
+    <div class="fc">
+      <span class="flabel">案名</span>
+      <input class="finput" id="h_案名" data-h="案名">
+    </div>
+
+    <!-- Row 4 -->
+    <div class="fc">
+      <span class="flabel">幣別</span>
+      <input class="finput" id="h_幣別編號" data-h="幣別編號">
+    </div>
+    <div class="fc">
+      <span class="flabel">匯率</span>
+      <input class="finput" id="h_匯率" data-h="匯率" inputmode="decimal">
+    </div>
+    <div class="fc">
+      <span class="flabel">稅金狀況</span>
+      <select class="finput" id="h_稅金狀況" data-h="稅金狀況">
+        <option value="1">1.外加</option>
+        <option value="2">2.內含</option>
+        <option value="3">3.免稅</option>
+      </select>
+    </div>
+    <div class="fc">
+      <span class="flabel">稅率%</span>
+      <input class="finput" id="h_稅金" data-h="稅金" inputmode="decimal">
+    </div>
+    <div class="fc fc-2">
+      <span class="flabel">交易條件</span>
+      <input class="finput" id="h_交易條件" data-h="交易條件" placeholder="例：月結30天、貨到付款">
+    </div>
+
+    <!-- Row 5 -->
+    <div class="fc fc-6">
+      <span class="flabel">備註</span>
+      <input class="finput" id="h_備註" data-h="備註">
+    </div>
+  </div>
+
+  <!-- ===== SUB TABS ===== -->
+  <div id="sub-tabs">
+    <div class="sub-tab active" id="stab_lines" onclick="switchTab('lines')">報價明細</div>
+    <div class="sub-tab"        id="stab_terms" onclick="switchTab('terms')">條文</div>
+    <div class="sub-tab"        id="stab_list"  onclick="switchTab('list')">報價清單</div>
+  </div>
+
+  <!-- ===== TAB: 報價明細 ===== -->
+  <div class="tab-panel active" id="panel_lines">
+    <div class="panel-bar">
+      <button class="tool-btn" id="btn-addline" onclick="addLine()" title="Ctrl+Enter">＋ 新增列</button>
+      <button class="tool-btn danger" id="btn-delline" onclick="delLine()">✕ 刪除列</button>
+      <button class="tool-btn" id="btn-up" onclick="moveLine(-1)">▲ 上移</button>
+      <button class="tool-btn" id="btn-down" onclick="moveLine(1)">▼ 下移</button>
+      <span class="hint">型號欄按 F2 或連點兩下可查詢庫存主檔 · Enter 往下一列（最後一列會自動新增）· 數量×單位重 自動帶出總數</span>
+    </div>
+    <div class="grid-wrap" id="lines-wrap">
+      <table class="data-grid" id="lines-grid">
+        <colgroup id="lines-cols"></colgroup>
+        <thead><tr id="lines-thead"></tr></thead>
+        <tbody id="lines-tbody"></tbody>
+      </table>
+    </div>
+    <div id="totals">
+      <span class="tot-item"><span class="tot-lbl">項數</span><span class="tot-val" id="t-cnt">0</span></span>
+      <span class="tot-item"><span class="tot-lbl">總數合計</span><span class="tot-val" id="t-wt">0</span></span>
+      <span class="tot-item" title="只計算有填成本單價的品項；僅供內部參考，不會印在報價單上">
+        <span class="tot-lbl">毛利率</span><span class="tot-val" id="t-margin">—</span></span>
+      <span class="tot-item"><span class="tot-lbl">未稅金額</span><span class="tot-val" id="t-net">0</span></span>
+      <span class="tot-item"><span class="tot-lbl" id="t-tax-lbl">稅額</span><span class="tot-val" id="t-tax">0</span></span>
+      <span class="tot-item"><span class="tot-lbl">含稅合計</span><span class="tot-val big" id="t-gross">0</span></span>
+    </div>
+  </div>
+
+  <!-- ===== TAB: 條文 ===== -->
+  <div class="tab-panel" id="panel_terms">
+    <div id="terms-wrap">
+      <span class="flabel">報價條文（會印在報價單明細下方；預設條文可在「連線設定」修改）</span>
+      <textarea id="h_條文" data-h="條文" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <!-- ===== TAB: 報價清單 ===== -->
+  <div class="tab-panel" id="panel_list">
+    <div class="filter-bar">
+      <label>關鍵字</label>
+      <input class="finput" id="flt-kw" placeholder="單號 / 客戶 / 案名 / 業務" style="width:200px" oninput="renderList()">
+      <label>狀態</label>
+      <select class="finput" id="flt-st" onchange="renderList()">
+        <option value="">全部</option>
+        <option value="1">1.草稿</option>
+        <option value="2">2.已送出</option>
+        <option value="3">3.已成交</option>
+        <option value="4">4.已失效</option>
+        <option value="5">5.作廢</option>
+        <option value="overdue">逾期未成交</option>
+      </select>
+      <label>日期</label>
+      <input class="finput" type="date" id="flt-d1" onchange="renderList()">
+      <span>～</span>
+      <input class="finput" type="date" id="flt-d2" onchange="renderList()">
+      <button class="tool-btn" onclick="clearFilter()">清除條件</button>
+      <button class="tool-btn" onclick="openSelected()">開啟選取的報價單</button>
+      <span class="hint" style="color:#666;font-size:11px;">雙擊列也可開啟</span>
+    </div>
+    <div class="grid-wrap">
+      <table class="data-grid" id="list-grid">
+        <thead><tr id="list-thead"></tr></thead>
+        <tbody id="list-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== Status Bar ===== -->
+  <div id="status-bar">
+    <span id="status-msg">就緒</span>
+    <span id="row-count"></span>
+  </div>
+
+</div><!-- #content -->
+
+<!-- ===== F2 LOOKUP MODAL ===== -->
+<div class="modal-bg" id="lookup-modal">
+  <div class="modal-box" style="width:640px;">
+    <div class="modal-titlebar">
+      <span id="lookup-title">快速查詢 (F2)</span>
+      <button class="modal-close-btn" onclick="closeModal('lookup-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-search-row">
+        <input type="text" id="lookup-search" placeholder="輸入關鍵字過濾…（↑↓ 選取，Enter 確認）" oninput="renderLookup()">
+        <button class="cfg-btn" onclick="closeModal('lookup-modal')">取消 (Esc)</button>
+      </div>
+      <div style="max-height:340px;overflow:auto;border:1px solid #808080;background:#fffff0;">
+        <table class="data-grid" id="lookup-grid" style="width:100%;">
+          <thead><tr id="lookup-thead"></tr></thead>
+          <tbody id="lookup-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:4px;font-size:11px;color:#666;" id="lookup-note"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS MODAL ===== -->
+<div class="modal-bg" id="settings-modal">
+  <div class="modal-box" style="width:560px;">
+    <div class="modal-titlebar">
+      <span>⚙ 連線與報價設定</span>
+      <button class="modal-close-btn" onclick="closeModal('settings-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="cfg-row"><span class="cfg-label">Supabase URL</span>
+        <input class="cfg-input" id="cfg-url" placeholder="https://xxxxxxxxxxxx.supabase.co"></div>
+      <div class="cfg-row"><span class="cfg-label">Anon/Service Key</span>
+        <input class="cfg-input" id="cfg-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIs..."></div>
+      <div class="cfg-sec">資料表名稱</div>
+      <div class="cfg-row"><span class="cfg-label">報價單主檔</span><input class="cfg-input" id="cfg-tq1" placeholder="quotation_master"></div>
+      <div class="cfg-row"><span class="cfg-label">報價單細項</span><input class="cfg-input" id="cfg-tq2" placeholder="quotation_detail"></div>
+      <div class="cfg-row"><span class="cfg-label">客戶資料（查詢用）</span><input class="cfg-input" id="cfg-tc" placeholder="customer_master"></div>
+      <div class="cfg-row"><span class="cfg-label">庫存主檔（查詢用）</span><input class="cfg-input" id="cfg-t1" placeholder="inventory_master"></div>
+      <div class="cfg-row"><span class="cfg-label">訂單主檔（轉單用）</span><input class="cfg-input" id="cfg-to1" placeholder="sales_order"></div>
+      <div class="cfg-row"><span class="cfg-label">訂單細項（轉單用）</span><input class="cfg-input" id="cfg-to2" placeholder="sales_order_detail"></div>
+      <div class="cfg-sec">報價預設值</div>
+      <div class="cfg-row"><span class="cfg-label">報價有效天數</span><input class="cfg-input" id="cfg-days" style="max-width:90px" inputmode="numeric"></div>
+      <div class="cfg-row"><span class="cfg-label">預設稅率 %</span><input class="cfg-input" id="cfg-rate" style="max-width:90px" inputmode="decimal"></div>
+      <div class="cfg-row" style="align-items:flex-start"><span class="cfg-label">預設條文</span><textarea class="cfg-input" id="cfg-terms"></textarea></div>
+      <div class="cfg-sec">公司資料（印在報價單表頭）</div>
+      <div class="cfg-row"><span class="cfg-label">公司名稱</span><input class="cfg-input" id="cfg-co-name"></div>
+      <div class="cfg-row"><span class="cfg-label">地址</span><input class="cfg-input" id="cfg-co-addr"></div>
+      <div class="cfg-row"><span class="cfg-label">電話</span><input class="cfg-input" id="cfg-co-tel"></div>
+      <div class="cfg-row"><span class="cfg-label">傳真</span><input class="cfg-input" id="cfg-co-fax"></div>
+      <div class="cfg-row"><span class="cfg-label">統一編號</span><input class="cfg-input" id="cfg-co-tax"></div>
+      <div class="cfg-note">
+        ⚠ 設定儲存於瀏覽器 localStorage（與庫存管理共用 URL / Key）。<br>
+        首次使用請先到 Supabase SQL Editor 執行專案內的 <b>sql/quotation.sql</b> 建立報價單資料表。
+      </div>
+      <div class="cfg-btns">
+        <button class="cfg-btn primary" onclick="saveSettings()">✔ 儲存設定</button>
+        <button class="cfg-btn" onclick="testConn()">🔌 測試連線</button>
+        <button class="cfg-btn" onclick="closeModal('settings-modal')">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PREVIEW MODAL ===== -->
+<div class="modal-bg" id="preview-modal">
+  <div class="modal-box">
+    <div class="modal-titlebar">
+      <span>🖨 報價單預覽</span>
+      <button class="modal-close-btn" onclick="closeModal('preview-modal')">✕</button>
+    </div>
+    <div class="pv-actions">
+      <button class="cfg-btn primary" onclick="window.print()">🖨 列印 / 另存 PDF</button>
+      <button class="cfg-btn" onclick="closeModal('preview-modal')">關閉 (Esc)</button>
+      <span class="hint">A4 直式 · 成本單價與毛利不會印出</span>
+    </div>
+    <div class="modal-body" id="pv-body"></div>
+  </div>
+</div>
+
+<div id="loading"><div class="loading-box">⏳ 處理中，請稍候…</div></div>
+<div id="toast-wrap"></div>
+
+<script>
+// ==========================================
+//  CONFIG & SUPABASE INIT
+// ==========================================
+const LS  = (k, def='') => localStorage.getItem(k) || def;
+const LSV = (k, def='') => { const v = localStorage.getItem(k); return v === null ? def : v; };
+
+// 與庫存管理.html 共用同一組預設連線；localStorage 有值時以 localStorage 為準
+const DEFAULT_URL = 'https://odivpktrlmqaoyvsnncg.supabase.co';
+const DEFAULT_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaXZwa3RybG1xYW95dnNubmNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMjM4NDcsImV4cCI6MjA5MzY5OTg0N30.9jce1gb4eBZ-512aNcKXvtY0Flqwp0QDX5mLOsh4rMg';
+
+const DEFAULT_TERMS =
+  '1. 本報價單於有效期限內有效，逾期請重新洽詢。\n' +
+  '2. 付款條件及交貨日期以雙方確認之交易條件為準。';
+
+const CFG = {
+  url:  LS('erp_url') || DEFAULT_URL,
+  key:  LS('erp_key') || DEFAULT_KEY,
+  tq1:  LS('erp_tq1', 'quotation_master'),
+  tq2:  LS('erp_tq2', 'quotation_detail'),
+  tc:   LS('erp_tc',  'customer_master'),
+  t1:   LS('erp_t1',  'inventory_master'),
+  to1:  LS('erp_to1', 'sales_order'),
+  to2:  LS('erp_to2', 'sales_order_detail'),
+  days: parseInt(LS('erp_qt_days', '30'), 10) || 30,
+  rate: LS('erp_qt_rate', '5'),
+  terms: LSV('erp_qt_terms', DEFAULT_TERMS),
+  coName: LSV('erp_co_name', '誼冠鋼品股份有限公司'),
+  coAddr: LSV('erp_co_addr'),
+  coTel:  LSV('erp_co_tel'),
+  coFax:  LSV('erp_co_fax'),
+  coTax:  LSV('erp_co_tax'),
+};
+let SB = null;
+
+function initSB() {
+  if (!CFG.url || !CFG.key) { SB = null; return false; }
+  try {
+    SB = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false } });
+    return true;
+  } catch (e) { SB = null; return false; }
+}
+
+// ==========================================
+//  常數
+// ==========================================
+const STATUS  = { '1':'草稿', '2':'已送出', '3':'已成交', '4':'已失效', '5':'作廢' };
+const OPEN_ST = new Set(['1', '2']);          // 還能成交的狀態（逾期判斷、轉訂單用）
+const BASIS   = { '1':'總數', '2':'數量' };
+
+// 表頭欄位分類（決定送到資料庫的型別）
+const H_TEXT = ['報價單號','公司編號','客戶名稱','連絡人','連絡電話','傳真號碼','公司地址','統一編號',
+                '客戶單號','案名','業務編號','幣別編號','稅金狀況','交易條件','條文','備註','狀態','轉訂單單號'];
+const H_DATE = ['日期','有效期限'];
+const H_NUM  = ['匯率','稅金','未稅金額','稅額','含稅金額'];
+const H_NUMSET = new Set(H_NUM);
+
+const L_TEXT = ['序號','型號','品名規格','單位','計價基準','備註'];
+const L_NUM  = ['項次','厚度','寬度','長度','單位重','數量','總數','單價','成本單價','金額'];
+
+// 明細欄位定義：t = text / num / sel / date / calc
+const LCOLS = [
+  { k:'項次',     w:44,  t:'calc', label:'項次' },
+  { k:'型號',     w:92,  t:'text', label:'型號', f2:true },
+  { k:'品名規格', w:190, t:'text', label:'品名規格', req:true },
+  { k:'厚度',     w:56,  t:'num',  label:'厚度', max:3 },
+  { k:'寬度',     w:60,  t:'num',  label:'寬度', max:3 },
+  { k:'長度',     w:62,  t:'num',  label:'長度', max:3 },
+  { k:'單位',     w:46,  t:'text', label:'單位' },
+  { k:'數量',     w:64,  t:'num',  label:'數量', req:true, max:3 },
+  { k:'單位重',   w:64,  t:'num',  label:'單位重', max:4 },
+  { k:'總數',     w:82,  t:'num',  label:'總數(KG)', max:3 },
+  { k:'計價基準', w:76,  t:'sel',  label:'計價基準' },
+  { k:'單價',     w:76,  t:'num',  label:'單價', req:true, max:4 },
+  { k:'金額',     w:92,  t:'calc', label:'金額' },
+  { k:'交貨日期', w:106, t:'date', label:'交貨日期' },
+  { k:'成本單價', w:74,  t:'num',  label:'成本單價', max:4 },
+  { k:'毛利%',    w:58,  t:'calc', label:'毛利%' },
+  { k:'備註',     w:130, t:'text', label:'備註' },
+];
+
+// ==========================================
+//  STATE
+// ==========================================
+let cur = null;            // 目前編輯的報價單（表頭）
+let lines = [];            // 目前的明細
+let deletedIds = [];       // 已儲存過、後來被刪掉的明細序號
+let isNew = true;          // 尚未寫入資料庫
+let dirty = false;
+let selLine = -1;
+let quotes = [];           // 報價清單（主檔）
+let listSel = '';          // 清單選取的單號
+let itemsCache = null;     // 庫存主檔（查詢用）
+let custCache = null;      // 客戶資料（查詢用）
+let currentTab = 'lines';
+
+// ==========================================
+//  通用小工具
+// ==========================================
+const $ = id => document.getElementById(id);
+const g = (row, col) => (row && row[col] !== null && row[col] !== undefined) ? row[col] : '';
+const esc = s => String(s === null || s === undefined ? '' : s)
+  .replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+function num(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  const n = parseFloat(String(v === null || v === undefined ? '' : v).replace(/,/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+// 四捨五入到 d 位（避免 1.005 這類浮點誤差；負數對稱）
+function rnd(n, d) {
+  const f = Math.pow(10, d), s = n < 0 ? -1 : 1;
+  return (s * Math.round(Math.abs(n) * f + 1e-9) / f) || 0;
+}
+const fmtN = (n, max = 3) => (n === 0 || n === null || n === undefined || n === '') ? ''
+  : Number(n).toLocaleString('en-US', { maximumFractionDigits: max });
+const fmtMoney = (n, d = 0) => Number(n || 0)
+  .toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+const pad2 = n => String(n).padStart(2, '0');
+function todayISO() {            // 用本地日期（toISOString 是 UTC，台灣早上會變成前一天）
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+function addDays(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + n);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+}
+const normDate = v => v ? String(v).slice(0, 10) : '';
+function fmtROC(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${+m[1] - 1911}年${m[2]}月${m[3]}日` : '';
+}
+function rocPrefix() {           // 例：2026-12-08 → "1151208"
+  const [y, m, d] = todayISO().split('-');
+  return `${+y - 1911}${m}${d}`;
+}
+const uid = () => 'Q' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 8).toUpperCase();
+
+// 整數轉中文大寫（0 ≤ n < 1e16）
+function toChineseInt(n) {
+  n = Math.floor(n);
+  if (n <= 0) return '零';
+  const D = '零壹貳參肆伍陸柒捌玖', U = ['', '拾', '佰', '仟'], B = ['', '萬', '億', '兆'];
+  const s = String(n), groups = [];
+  for (let i = s.length; i > 0; i -= 4) groups.unshift(s.slice(Math.max(0, i - 4), i));
+  let out = '', needZero = false;
+  groups.forEach((grp, gi) => {
+    const bi = groups.length - 1 - gi;
+    let part = '', zero = false;
+    for (let i = 0; i < grp.length; i++) {
+      const d = +grp[i], pos = grp.length - 1 - i;
+      if (d === 0) { zero = true; continue; }
+      if (zero && part) part += '零';
+      part += D[d] + U[pos];
+      zero = false;
+    }
+    if (part) {
+      if (out && (needZero || grp[0] === '0')) out += '零';
+      out += part + B[bi];
+    }
+    needZero = !part;
+  });
+  return out;
+}
+const toChineseAmount = n => `新台幣 ${toChineseInt(Math.round(Math.abs(n)))}元整`;
+
+// ==========================================
+//  UI HELPERS
+// ==========================================
+function openModal(id)  { $(id).classList.add('open'); }
+function closeModal(id) { $(id).classList.remove('open'); }
+function showLoading(on) { $('loading').classList.toggle('show', !!on); }
+function setStatus(msg) { $('status-msg').textContent = msg; }
+function toast(msg, type = 'info', ms = 2600) {
+  const colors = { info:'#1a3060', ok:'#006400', error:'#8b0000' };
+  const t = document.createElement('div');
+  t.className = 'toast'; t.style.background = colors[type] || colors.info; t.textContent = msg;
+  $('toast-wrap').appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 350); }, ms);
+}
+function setBanner(msg, isErr) {
+  const b = $('banner');
+  b.textContent = msg || ''; b.className = isErr ? 'err' : '';
+  b.style.display = msg ? 'block' : 'none';
+}
+function markDirty() { dirty = true; $('dirty-flag').style.display = 'inline'; }   // 不能設 ''：會退回 CSS 的 display:none
+function clearDirty() { dirty = false; $('dirty-flag').style.display = 'none'; }
+function confirmDiscard() { return !dirty || confirm('目前報價單有尚未儲存的變更，確定要放棄嗎？'); }
+const isLocked = () => !!cur && (cur.狀態 === '3' || cur.狀態 === '5');
+const decOf = code => String(code || 'NTD').trim().toUpperCase() === 'NTD' ? 0 : 2;   // 台幣取整數，外幣 2 位
+const dec = () => decOf(cur && cur.幣別編號);
+function isOverdue(q) {
+  return OPEN_ST.has(String(q.狀態)) && !!q.有效期限 && normDate(q.有效期限) < todayISO();
+}
+
+// ==========================================
+//  DEMO DATA（未連線時）
+// ==========================================
+const demo = { quotes: [], lines: {}, items: [], customers: [] };
+function initDemo() {
+  const t = todayISO();
+  demo.customers = [
+    { 公司編號:'C01', 公司名稱:'範例營造股份有限公司', 連絡人:'王經理', 連絡電話:'02-2345-6789', 傳真號碼:'02-2345-6780', 公司地址:'台北市中正區範例路 1 號', 統一編號:'12345678', 交易條件:'月結30天' },
+    { 公司編號:'C02', 公司名稱:'示範鋼構有限公司',     連絡人:'陳小姐', 連絡電話:'07-123-4567',  傳真號碼:'',             公司地址:'高雄市前鎮區示範街 8 號',   統一編號:'87654321', 交易條件:'貨到付款' },
+    { 公司編號:'C03', 公司名稱:'測試建材行',           連絡人:'林先生', 連絡電話:'04-2222-3333', 傳真號碼:'',             公司地址:'台中市西屯區測試路 5 號',   統一編號:'',         交易條件:'' },
+  ];
+  demo.items = [
+    { 型號:'SPCC-08', 品名規格:'冷軋鋼捲 SPCC 0.8mm', 類別:'冷軋', 單位:'捲', 厚度:0.8, 寬度:1219, 長度:0, 單位重:0, 售價:32, 進價:27, 成本基準:1 },
+    { 型號:'SGCC-05', 品名規格:'鍍鋅鋼捲 SGCC 0.5mm Z120', 類別:'鍍鋅', 單位:'捲', 厚度:0.5, 寬度:1219, 長度:0, 單位重:0, 售價:36.5, 進價:31, 成本基準:1 },
+    { 型號:'PPGI-04', 品名規格:'彩色鋼板 PPGI 0.4mm 海藍', 類別:'彩鋼', 單位:'片', 厚度:0.4, 寬度:1000, 長度:3000, 單位重:9.42, 售價:410, 進價:360, 成本基準:2 },
+    { 型號:'T1', 品名規格:'TEST1', 類別:'', 單位:'', 厚度:0, 寬度:0, 長度:0, 單位重:0, 售價:0, 進價:25, 成本基準:1 },
+  ];
+  const mk = (no, 日期, 有效, 狀態, cust, 案名, ls) => {
+    const h = Object.assign(blankHeader(), { 報價單號:no, 日期, 有效期限:有效, 狀態,
+      公司編號:cust.公司編號, 客戶名稱:cust.公司名稱, 連絡人:cust.連絡人, 連絡電話:cust.連絡電話,
+      傳真號碼:cust.傳真號碼, 公司地址:cust.公司地址, 統一編號:cust.統一編號, 交易條件:cust.交易條件, 案名 });
+    const ll = ls.map((x, i) => Object.assign(blankLine(), { 序號:uid() + i, _saved:true, 項次:(i + 1) * 10 }, x));
+    ll.forEach(l => { l.金額 = rnd(num(l.單價) * (l.計價基準 === '2' ? num(l.數量) : num(l.總數)), 0); });
+    const sum = ll.reduce((s, l) => s + l.金額, 0), tax = rnd(sum * 0.05, 0);
+    h.未稅金額 = sum; h.稅額 = tax; h.含稅金額 = sum + tax;
+    demo.quotes.push(h); demo.lines[no] = ll;
+  };
+  const p = rocPrefix();
+  mk(p + '002', t, addDays(t, 30), '2', demo.customers[0], '範例大樓外牆工程', [
+    { 型號:'PPGI-04', 品名規格:'彩色鋼板 PPGI 0.4mm 海藍', 單位:'片', 厚度:0.4, 寬度:1000, 長度:3000, 單位重:9.42, 數量:120, 總數:1130.4, 計價基準:'2', 單價:410, 成本單價:360 },
+    { 型號:'SGCC-05', 品名規格:'鍍鋅鋼捲 SGCC 0.5mm Z120', 單位:'捲', 厚度:0.5, 寬度:1219, 數量:2, 總數:5200, 計價基準:'1', 單價:36.5, 成本單價:31 },
+  ]);
+  mk(p + '001', t, addDays(t, 30), '1', demo.customers[1], '', [
+    { 型號:'SPCC-08', 品名規格:'冷軋鋼捲 SPCC 0.8mm', 單位:'捲', 厚度:0.8, 寬度:1219, 數量:3, 總數:7800, 計價基準:'1', 單價:32, 成本單價:27 },
+  ]);
+  mk('1150910003', '2026-09-10', '2026-10-10', '2', demo.customers[2], '舊案（已逾期）', [
+    { 型號:'SPCC-08', 品名規格:'冷軋鋼捲 SPCC 0.8mm', 單位:'捲', 數量:1, 總數:2500, 計價基準:'1', 單價:31, 成本單價:27 },
+  ]);
+}
+
+// ==========================================
+//  資料結構
+// ==========================================
+function blankHeader() {
+  return { 報價單號:'', 日期:'', 有效期限:'', 狀態:'1', 業務編號:'', 公司編號:'', 客戶名稱:'', 連絡人:'',
+    連絡電話:'', 傳真號碼:'', 公司地址:'', 統一編號:'', 客戶單號:'', 案名:'', 幣別編號:'NTD', 匯率:1,
+    稅金狀況:'1', 稅金:num(CFG.rate), 交易條件:'', 條文:CFG.terms, 備註:'',
+    未稅金額:0, 稅額:0, 含稅金額:0, 轉訂單單號:'' };
+}
+function newHeader() {
+  const t = todayISO();
+  return Object.assign(blankHeader(), { 日期:t, 有效期限:addDays(t, CFG.days) });
+}
+function blankLine() {
+  return { 序號:'', 項次:0, 型號:'', 品名規格:'', 單位:'', 厚度:0, 寬度:0, 長度:0, 單位重:0, 數量:0, 總數:0,
+    計價基準:'1', 單價:0, 成本單價:0, 金額:0, 交貨日期:'', 備註:'', _saved:false };
+}
+function newLine() {
+  const l = blankLine();
+  l.序號 = uid();
+  l.項次 = lines.reduce((m, x) => Math.max(m, num(x.項次)), 0) + 10;
+  return l;
+}
+// 資料庫列 → 前端物件（補預設值、日期只留 yyyy-mm-dd、null → ''）
+function headerFromRow(row) {
+  const h = blankHeader();
+  Object.keys(h).forEach(k => {
+    if (!(k in row)) return;                       // 資料表沒有這欄 → 保留預設值
+    const v = row[k];
+    if (v === null || v === undefined) {
+      if (!H_NUMSET.has(k)) h[k] = '';             // 文字/日期欄位的 null 就是空白（不補預設條文）
+      return;                                      // 數字欄位 null → 保留預設（匯率 1、稅率）
+    }
+    h[k] = H_NUMSET.has(k) ? num(v) : (H_DATE.includes(k) ? normDate(v) : String(v));
+  });
+  return h;
+}
+function lineFromRow(row) {
+  const l = blankLine();
+  Object.keys(l).forEach(k => {
+    const v = row[k];
+    if (v === null || v === undefined || k === '_saved') return;
+    l[k] = L_NUM.includes(k) ? num(v) : (k === '交貨日期' ? normDate(v) : String(v));
+  });
+  l._saved = true;
+  return l;
+}
+function headerPayload(h) {
+  const o = {};
+  H_TEXT.forEach(k => { const v = h[k]; o[k] = (v === '' || v === null || v === undefined) ? null : String(v); });
+  H_DATE.forEach(k => { o[k] = h[k] || null; });
+  H_NUM.forEach(k => { o[k] = num(h[k]); });
+  o.異動人員 = 'SYSTEM';
+  o.異動時間 = new Date().toISOString();
+  return o;
+}
+function linePayload(l, no) {
+  const o = { 報價單號: no };
+  L_TEXT.forEach(k => { const v = l[k]; o[k] = (v === '' || v === null || v === undefined) ? null : String(v); });
+  L_NUM.forEach(k => { o[k] = num(l[k]); });
+  o.交貨日期 = l.交貨日期 || null;
+  o.異動人員 = 'SYSTEM';
+  o.異動時間 = new Date().toISOString();
+  return o;
+}
+const isBlankLine = l => !String(l.型號).trim() && !String(l.品名規格).trim() && !num(l.數量) && !num(l.總數) && !num(l.單價);
+
+// ==========================================
+//  計算
+// ==========================================
+const lineQty = l => l.計價基準 === '2' ? num(l.數量) : num(l.總數);
+function calcLine(l) { l.金額 = rnd(num(l.單價) * lineQty(l), dec()); }
+function marginPct(l) {
+  const p = num(l.單價), c = num(l.成本單價);
+  return (p > 0 && c > 0) ? (p - c) / p * 100 : null;
+}
+function computeTotals() {
+  const d = dec();
+  const sum = rnd(lines.reduce((s, l) => s + num(l.金額), 0), d);
+  const r = num(cur.稅金) / 100;
+  let net, tax, gross;
+  if (cur.稅金狀況 === '3')      { net = sum; tax = 0; gross = sum; }
+  else if (cur.稅金狀況 === '2') { gross = sum; net = rnd(sum / (1 + r), d); tax = rnd(gross - net, d); }
+  else                           { net = sum; tax = rnd(sum * r, d); gross = rnd(net + tax, d); }
+  return { net, tax, gross };
+}
+function recalcTotals() {
+  if (!cur) return;
+  const d = dec(), t = computeTotals();
+  cur.未稅金額 = t.net; cur.稅額 = t.tax; cur.含稅金額 = t.gross;
+  const live = lines.filter(l => !isBlankLine(l));
+  $('t-cnt').textContent = live.length;
+  $('t-wt').textContent = fmtN(rnd(live.reduce((s, l) => s + num(l.總數), 0), 3)) || '0';
+  $('t-net').textContent = fmtMoney(t.net, d);
+  $('t-tax').textContent = fmtMoney(t.tax, d);
+  $('t-gross').textContent = fmtMoney(t.gross, d);
+  $('t-tax-lbl').textContent = cur.稅金狀況 === '3' ? '稅額(免稅)'
+    : (cur.稅金狀況 === '2' ? '稅額(內含)' : '稅額');
+  // 毛利：只算有成本單價的品項
+  let rev = 0, cost = 0;
+  live.forEach(l => { if (num(l.成本單價) > 0 && num(l.單價) > 0) { const q = lineQty(l); rev += num(l.單價) * q; cost += num(l.成本單價) * q; } });
+  const mEl = $('t-margin');
+  if (rev > 0) { const m = (rev - cost) / rev * 100; mEl.textContent = m.toFixed(1) + '%'; mEl.classList.toggle('neg', m < 0); }
+  else { mEl.textContent = '—'; mEl.classList.remove('neg'); }
+}
+
+// ==========================================
+//  DATA LAYER（Supabase / 示範模式共用介面）
+// ==========================================
+const DB = {
+  async listMasters() {
+    if (!SB) return demo.quotes.map(q => ({ ...q })).sort((a, b) => b.報價單號.localeCompare(a.報價單號));
+    const { data, error } = await SB.from(CFG.tq1).select('*').order('報價單號', { ascending: false }).limit(5000);
+    if (error) throw error;
+    return (data || []).map(headerFromRow);
+  },
+  async getLines(no) {
+    if (!SB) return (demo.lines[no] || []).map(l => ({ ...l }));
+    const { data, error } = await SB.from(CFG.tq2).select('*').eq('報價單號', no).order('項次', { ascending: true });
+    if (error) throw error;
+    return (data || []).map(lineFromRow);
+  },
+  // 取得某資料表中以 prefix 開頭的最大流水號（單號 = prefix + 3 碼流水）
+  async lastSeq(table, col, prefix) {
+    if (!SB) {
+      return demo.quotes.map(q => q.報價單號).filter(n => n.startsWith(prefix))
+        .reduce((m, n) => Math.max(m, parseInt(n.slice(prefix.length), 10) || 0), 0);
+    }
+    const { data, error } = await SB.from(table).select(col).like(col, prefix + '%')
+      .order(col, { ascending: false }).limit(1);
+    if (error) throw error;
+    const last = data && data[0] ? String(data[0][col]) : '';
+    return last.startsWith(prefix) ? (parseInt(last.slice(prefix.length), 10) || 0) : 0;
+  },
+  /** 儲存。新單由此決定單號（避免多人同時開單撞號），回傳 { no } */
+  async save(h, ls, delIds, isNewQuote, onHeaderSaved) {
+    let no = h.報價單號;
+    if (!SB) {
+      if (isNewQuote) no = rocPrefix() + String((await DB.lastSeq(null, '報價單號', rocPrefix())) + 1).padStart(3, '0');
+      const row = { ...h, 報價單號: no };
+      const i = demo.quotes.findIndex(q => q.報價單號 === no);
+      if (i >= 0) demo.quotes[i] = row; else demo.quotes.push(row);
+      demo.lines[no] = ls.map(l => ({ ...l, _saved: true }));
+      onHeaderSaved && onHeaderSaved(no);
+      return { no };
+    }
+    const payload = headerPayload(h);
+    if (isNewQuote) {
+      const prefix = rocPrefix();
+      let seq = await DB.lastSeq(CFG.tq1, '報價單號', prefix), ok = false, lastErr = null;
+      for (let attempt = 0; attempt < 6 && !ok; attempt++) {
+        no = prefix + String(++seq).padStart(3, '0');
+        const { error } = await SB.from(CFG.tq1).insert([{ ...payload, 報價單號: no }]);
+        if (!error) { ok = true; break; }
+        lastErr = error;
+        if (error.code !== '23505') throw error;   // 只有「單號重複」才換下一號重試
+      }
+      if (!ok) throw lastErr || new Error('無法取得可用的報價單號');
+    } else {
+      const { data, error } = await SB.from(CFG.tq1).update(payload).eq('報價單號', no).select('報價單號');
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error('找不到這張報價單（可能已被其他人刪除），請改用「複製」另存新單');
+    }
+    onHeaderSaved && onHeaderSaved(no);      // 主檔已寫入，先通知畫面（明細失敗時可直接重試）
+    if (ls.length) {
+      const { error } = await SB.from(CFG.tq2).upsert(ls.map(l => linePayload(l, no)), { onConflict: '序號' });
+      if (error) throw new Error('主檔已儲存，但明細儲存失敗：' + error.message + '（請再按一次儲存重試）');
+    }
+    if (delIds.length) {
+      const { error } = await SB.from(CFG.tq2).delete().in('序號', delIds);
+      if (error) throw new Error('明細已儲存，但刪除舊明細失敗：' + error.message + '（請再按一次儲存重試）');
+    }
+    return { no };
+  },
+  async remove(no) {
+    if (!SB) {
+      demo.quotes = demo.quotes.filter(q => q.報價單號 !== no); delete demo.lines[no]; return;
+    }
+    let r = await SB.from(CFG.tq2).delete().eq('報價單號', no);
+    if (r.error) throw r.error;
+    r = await SB.from(CFG.tq1).delete().eq('報價單號', no);
+    if (r.error) throw r.error;
+  },
+  async items() {
+    if (!SB) return demo.items;
+    const { data, error } = await SB.from(CFG.t1)
+      .select('型號,品名規格,類別,單位,厚度,寬度,長度,單位重,售價,進價,成本基準').limit(5000);
+    if (error) throw error;
+    return data || [];
+  },
+  async customers() {
+    if (!SB) return demo.customers;
+    const { data, error } = await SB.from(CFG.tc).select('*').limit(5000);
+    if (error) throw error;
+    return data || [];
+  },
+  /** 轉銷貨訂單；回傳新訂單單號。欄位名稱依老系統「訂單／訂單細項」。 */
+  async convert(h, ls) {
+    const prefix = rocPrefix(), iso = new Date().toISOString();
+    if (!SB) {
+      const ono = prefix + '001';
+      const q = demo.quotes.find(x => x.報價單號 === h.報價單號);
+      if (q) { q.狀態 = '3'; q.轉訂單單號 = ono; }
+      return ono;
+    }
+    let seq = await DB.lastSeq(CFG.to1, '訂單單號', prefix), ono = '', ok = false, lastErr = null;
+    const so = {
+      日期: todayISO(), 公司編號: h.公司編號 || null, 公司地址: h.公司地址 || null,
+      連絡電話: h.連絡電話 || null, 傳真號碼: h.傳真號碼 || null,
+      稅金狀況: num(h.稅金狀況), 稅金: num(h.稅金), 業務編號: h.業務編號 || null,
+      客戶單號: h.客戶單號 || null, 條文: h.條文 || null,
+      備註: ['由報價單 ' + h.報價單號 + ' 轉入', h.案名, h.備註].filter(Boolean).join('；'),
+      交易條件: h.交易條件 || null, 幣別編號: h.幣別編號 || 'NTD', 匯率: num(h.匯率) || 1,
+      單據類別: 1, 製單人編號: 'SYSTEM', 製單人: 'SYSTEM', 異動人員: 'SYSTEM', 異動時間: iso,
+    };
+    for (let attempt = 0; attempt < 6 && !ok; attempt++) {
+      ono = prefix + String(++seq).padStart(3, '0');
+      const { error } = await SB.from(CFG.to1).insert([{ ...so, 訂單單號: ono }]);
+      if (!error) { ok = true; break; }
+      lastErr = error;
+      if (error.code !== '23505') throw error;
+    }
+    if (!ok) throw lastErr || new Error('無法取得可用的訂單單號');
+    const rows = ls.map(l => {
+      const sid = uid();
+      return {
+        訂單單號: ono, 公司編號: h.公司編號 || null, 序號: sid, 運算序號: sid, 項次: num(l.項次),
+        型號: l.型號 || null, 品名規格: l.品名規格 || null, 單位: l.單位 || null,
+        單價: num(l.單價), 成本單價: num(l.成本單價), 數量: num(l.數量), 總數: num(l.總數),
+        未交數量: num(l.數量), 未交總數: num(l.總數), 計價基準: num(l.計價基準),
+        厚度: num(l.厚度), 寬度: num(l.寬度), 長度: num(l.長度), 單位重: num(l.單位重),
+        報價單號: h.報價單號, 交貨日期: l.交貨日期 || null, 備註: l.備註 || null,
+        異動人員: 'SYSTEM', 異動時間: iso,
+      };
+    });
+    const ins = await SB.from(CFG.to2).insert(rows);
+    if (ins.error) {
+      await SB.from(CFG.to1).delete().eq('訂單單號', ono);   // 明細失敗 → 把剛建的訂單主檔收回，避免留下空訂單
+      throw ins.error;
+    }
+    const upd = await SB.from(CFG.tq1).update({ 狀態: '3', 轉訂單單號: ono, 異動人員: 'SYSTEM', 異動時間: iso })
+      .eq('報價單號', h.報價單號);
+    if (upd.error) throw new Error(`訂單 ${ono} 已建立，但回寫報價單狀態失敗：${upd.error.message}（請手動把狀態改為已成交）`);
+    return ono;
+  },
+};
+
+// ==========================================
+//  載入 / 重新整理
+// ==========================================
+async function refreshAll() {
+  showLoading(true);
+  itemsCache = null; custCache = null;
+  try {
+    quotes = await DB.listMasters();
+    if (SB) setBanner('');
+    setStatus(`已載入 ${quotes.length} 張報價單`);
+  } catch (e) {
+    quotes = [];
+    const missing = e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message || ''));
+    setBanner(missing
+      ? `❌ 找不到資料表 ${CFG.tq1}。請到 Supabase SQL Editor 執行專案內的 sql/quotation.sql 建立報價單資料表。`
+      : '❌ 載入失敗：' + (e.message || e), true);
+    setStatus('❌ 載入失敗：' + (e.message || e));
+    console.error(e);
+  } finally {
+    showLoading(false);
+    renderList();
+  }
+}
+
+// ==========================================
+//  表頭 FORM
+// ==========================================
+const HEADER_EL = () => document.querySelectorAll('[data-h]');
+
+function fillHeader() {
+  HEADER_EL().forEach(el => {
+    const col = el.dataset.h;
+    let v = cur[col];
+    if (v === null || v === undefined) v = '';
+    el.value = H_NUMSET.has(col) ? String(v) : v;
+  });
+  $('h_報價單號').value = cur.報價單號 || '（儲存時自動編號）';
+}
+
+function onHeaderEdit(col, val) {
+  if (!cur) return;
+  cur[col] = H_NUMSET.has(col) ? num(val) : val;
+  markDirty();
+  if (col === '幣別編號') { lines.forEach(calcLine); renderLines(); }
+  if (col === '稅金狀況' || col === '稅金' || col === '幣別編號') { applyLock(); recalcTotals(); }
+  if (col === '狀態') { applyLock(); renderLines(); }
+}
+
+function applyLock() {
+  const lk = isLocked();
+  HEADER_EL().forEach(el => {
+    if (el.id === 'h_狀態' || el.dataset.ro) return;
+    el.disabled = lk;
+  });
+  $('h_稅金').disabled = lk || cur.稅金狀況 === '3';
+  ['btn-cust', 'btn-addline', 'btn-delline', 'btn-up', 'btn-down'].forEach(id => { $(id).disabled = lk; });
+  $('btn-del').disabled = !!cur.轉訂單單號;
+  const canConv = !isNew && OPEN_ST.has(cur.狀態) && !cur.轉訂單單號;
+  $('btn-convert').disabled = !canConv;
+  $('lock-flag').textContent = lk
+    ? `🔒 ${STATUS[cur.狀態]}：內容唯讀（把狀態改回「草稿」或「已送出」才能編輯）` : '';
+}
+
+function fillAll() {
+  fillHeader();
+  renderLines();
+  applyLock();
+  recalcTotals();
+  updateRowCount();
+}
+
+function updateRowCount() {
+  if (!cur) return;
+  $('row-count').textContent = `${isNew ? '新報價單（尚未儲存）' : cur.報價單號}　｜　清單 ${filteredQuotes().length} / ${quotes.length} 張`;
+}
+
+// ==========================================
+//  新增 / 複製 / 開啟 / 導覽
+// ==========================================
+function newQuote(force) {
+  if (!force && !confirmDiscard()) return;
+  cur = newHeader(); lines = []; lines.push(newLine()); deletedIds = []; isNew = true; selLine = -1;   // 先清空再 newLine()，項次才會從 10 開始
+  clearDirty(); fillAll(); switchTab('lines');
+  setStatus('新增報價單：填寫客戶與明細後按 Ctrl+S 儲存');
+  setTimeout(() => $('h_客戶名稱').focus(), 30);
+}
+
+function copyQuote() {
+  if (!cur) return;
+  if (!confirmDiscard()) return;
+  const src = cur, srcLines = lines.filter(l => !isBlankLine(l));
+  const h = newHeader();
+  ['業務編號','公司編號','客戶名稱','連絡人','連絡電話','傳真號碼','公司地址','統一編號','客戶單號','案名',
+   '幣別編號','匯率','稅金狀況','稅金','交易條件','條文','備註'].forEach(k => { h[k] = src[k]; });
+  cur = h; deletedIds = []; isNew = true; selLine = -1;
+  lines = srcLines.map(l => Object.assign({}, l, { 序號: uid(), _saved: false }));
+  if (!lines.length) lines = [newLine()];
+  markDirty(); fillAll(); switchTab('lines');
+  setStatus(`已複製${src.報價單號 ? ' ' + src.報價單號 : ''}，請確認內容後儲存為新報價單`);
+}
+
+async function openQuote(no) {
+  if (!confirmDiscard()) return false;
+  const q = quotes.find(x => x.報價單號 === no);
+  if (!q) { toast('找不到報價單 ' + no, 'error'); return false; }
+  showLoading(true);
+  try {
+    const ls = await DB.getLines(no);
+    cur = { ...q }; lines = ls; deletedIds = []; isNew = false; selLine = -1;
+    if (!lines.length) lines = [newLine()];
+    clearDirty(); fillAll(); switchTab('lines');
+    listSel = no; renderList();
+    setStatus(`已開啟 ${no}　${cur.客戶名稱}`);
+    return true;
+  } catch (e) {
+    setStatus('❌ 開啟失敗：' + e.message); toast('開啟失敗：' + e.message, 'error', 4000);
+    return false;
+  } finally { showLoading(false); }
+}
+
+function filteredQuotes() {
+  const kw = $('flt-kw').value.trim().toLowerCase(), st = $('flt-st').value;
+  const d1 = $('flt-d1').value, d2 = $('flt-d2').value;
+  return quotes.filter(q => {
+    if (kw && ![q.報價單號, q.公司編號, q.客戶名稱, q.案名, q.客戶單號, q.業務編號].join(' ').toLowerCase().includes(kw)) return false;
+    if (st === 'overdue') { if (!isOverdue(q)) return false; }
+    else if (st && String(q.狀態) !== st) return false;
+    const d = normDate(q.日期);
+    if (d1 && d < d1) return false;
+    if (d2 && d > d2) return false;
+    return true;
+  });
+}
+
+async function navQuote(dir) {
+  const list = filteredQuotes();
+  if (!list.length) { toast('清單內沒有報價單'); return; }
+  let i = isNew ? -1 : list.findIndex(q => q.報價單號 === cur.報價單號);
+  if (i < 0) i = dir > 0 ? -1 : list.length;     // 新單/不在篩選內：往後從第一筆、往前從最後一筆
+  const j = i + dir;
+  if (j < 0 || j >= list.length) { toast(dir > 0 ? '已是最後一筆' : '已是第一筆'); return; }
+  await openQuote(list[j].報價單號);
+}
+
+// ==========================================
+//  儲存 / 刪除
+// ==========================================
+function validate() {
+  const errs = [];
+  if (!cur.日期) errs.push('請輸入日期');
+  if (!String(cur.客戶名稱).trim()) errs.push('請輸入客戶名稱');
+  if (cur.有效期限 && cur.日期 && cur.有效期限 < cur.日期) errs.push('有效期限不可早於報價日期');
+  if (!(num(cur.匯率) > 0)) errs.push('匯率必須大於 0');
+  const live = lines.filter(l => !isBlankLine(l));
+  if (!live.length) errs.push('請至少輸入一筆報價明細');
+  live.forEach((l, i) => {
+    const tag = `第 ${i + 1} 項（${l.品名規格 || l.型號 || '未命名'}）`;
+    if (!String(l.品名規格).trim() && !String(l.型號).trim()) errs.push(`${tag}：請輸入型號或品名規格`);
+    if (!(lineQty(l) > 0)) errs.push(`${tag}：計價基準為「${BASIS[l.計價基準] || '總數'}」，但該欄為 0，無法計算金額`);
+  });
+  return errs;
+}
+
+async function saveQuote() {
+  if (!cur) return false;
+  if (isLocked() && !dirty) { setStatus('✔ 無需儲存'); return true; }
+  const errs = validate();
+  if (errs.length) { alert('無法儲存：\n\n' + errs.map(e => '• ' + e).join('\n')); return false; }
+  const live = lines.filter(l => !isBlankLine(l));
+  const zero = live.filter(l => !(num(l.單價) > 0)).length;
+  if (zero && !confirm(`有 ${zero} 個品項的單價為 0，仍要儲存嗎？`)) return false;
+
+  // 清掉空白列；已存過但被清空的列要一併從資料庫刪除
+  lines.forEach(l => { if (isBlankLine(l) && l._saved) deletedIds.push(l.序號); });
+  lines = live;
+  lines.forEach((l, i) => { calcLine(l); });
+  recalcTotals();
+
+  showLoading(true);
+  try {
+    const wasNew = isNew;
+    const res = await DB.save(cur, lines, deletedIds, isNew, no => {
+      cur.報價單號 = no; isNew = false;                 // 主檔寫入即視為已存在，明細失敗時再按儲存就是更新
+    });
+    cur.報價單號 = res.no; isNew = false;
+    lines.forEach(l => { l._saved = true; });
+    deletedIds = [];
+    const row = { ...cur };
+    const i = quotes.findIndex(q => q.報價單號 === row.報價單號);
+    if (i >= 0) quotes[i] = row; else quotes.unshift(row);
+    quotes.sort((a, b) => b.報價單號.localeCompare(a.報價單號));
+    clearDirty(); fillAll(); renderList();
+    setStatus(`✅ 已儲存 ${res.no}${SB ? '' : '（示範模式：僅保留在此頁面記憶體）'}`);
+    toast(wasNew ? `已建立報價單 ${res.no}` : `已儲存 ${res.no}`, 'ok');
+    return true;
+  } catch (e) {
+    console.error(e);
+    if (cur.報價單號 && !isNew) { fillHeader(); }   // 主檔已寫入時，畫面要顯示新單號
+    setStatus('❌ 儲存失敗：' + (e.message || e));
+    alert('儲存失敗：\n' + (e.message || e));
+    return false;
+  } finally { showLoading(false); renderLines(); updateRowCount(); applyLock(); }
+}
+
+async function deleteQuote() {
+  if (!cur) return;
+  if (isNew) {
+    if (!confirm('這張報價單尚未儲存，要清除目前輸入的內容嗎？')) return;
+    dirty = false; newQuote(true); return;
+  }
+  if (cur.轉訂單單號) { alert(`這張報價單已轉成訂單 ${cur.轉訂單單號}，不能刪除。\n如需取消請把狀態改為「作廢」。`); return; }
+  if (!confirm(`確定要刪除報價單【${cur.報價單號}】？\n客戶：${cur.客戶名稱}\n此操作無法復原。`)) return;
+  const no = cur.報價單號;
+  showLoading(true);
+  try {
+    await DB.remove(no);
+    quotes = quotes.filter(q => q.報價單號 !== no);
+    dirty = false; newQuote(true); renderList();
+    setStatus(`✅ 已刪除 ${no}`); toast(`已刪除 ${no}`, 'ok');
+  } catch (e) {
+    setStatus('❌ 刪除失敗：' + e.message); alert('刪除失敗：\n' + e.message);
+  } finally { showLoading(false); }
+}
+
+// ==========================================
+//  轉訂單
+// ==========================================
+async function toOrder() {
+  if (!cur) return;
+  if (isNew || dirty) {
+    if (!confirm('轉訂單前需要先儲存報價單，要現在儲存嗎？')) return;
+    if (!(await saveQuote())) return;
+  }
+  if (!OPEN_ST.has(cur.狀態)) { alert('只有「草稿」或「已送出」的報價單可以轉訂單'); return; }
+  if (cur.轉訂單單號) { alert('這張報價單已轉過訂單：' + cur.轉訂單單號); return; }
+  const live = lines.filter(l => !isBlankLine(l));
+  if (!live.length) { alert('沒有明細可轉'); return; }
+  const msg = `將報價單 ${cur.報價單號} 轉成銷貨訂單？\n\n客戶：${cur.客戶名稱}\n品項：${live.length} 項\n含稅合計：${fmtMoney(cur.含稅金額, dec())}\n\n` +
+    `轉單後報價單狀態會變成「已成交」並鎖定。` + (SB ? `\n（會寫入資料表 ${CFG.to1} / ${CFG.to2}）` : '\n（示範模式：不會真的建立訂單）');
+  if (!confirm(msg)) return;
+  showLoading(true);
+  try {
+    const ono = await DB.convert(cur, live);
+    cur.狀態 = '3'; cur.轉訂單單號 = ono;
+    const i = quotes.findIndex(q => q.報價單號 === cur.報價單號);
+    if (i >= 0) quotes[i] = { ...cur };
+    fillAll(); renderList();
+    setStatus(`✅ 已轉成訂單 ${ono}`); toast(`已轉成訂單 ${ono}`, 'ok', 3500);
+  } catch (e) {
+    console.error(e);
+    setStatus('❌ 轉訂單失敗：' + (e.message || e));
+    alert('轉訂單失敗：\n' + (e.message || e) +
+      (SB ? `\n\n請確認訂單資料表（${CFG.to1} / ${CFG.to2}）已建立，名稱可在「連線設定」修改。` : ''));
+  } finally { showLoading(false); }
+}
+
+// ==========================================
+//  明細 GRID
+// ==========================================
+function renderLinesHead() {
+  $('lines-cols').innerHTML = '<col style="width:30px">' + LCOLS.map(c => `<col style="width:${c.w}px">`).join('');
+  $('lines-thead').innerHTML = '<th class="row-num-td">#</th>' +
+    LCOLS.map(c => `<th class="${c.req ? 'req' : ''}">${esc(c.label)}</th>`).join('');
+}
+
+function renderLines() {
+  const tb = $('lines-tbody');
+  tb.innerHTML = '';
+  if (!lines.length) {
+    tb.innerHTML = `<tr><td colspan="${LCOLS.length + 1}" class="no-data">尚無明細，請按「＋ 新增列」</td></tr>`;
+  } else {
+    lines.forEach((l, i) => tb.appendChild(buildLineTr(l, i)));
+  }
+  recalcTotals();
+}
+
+function cellText(l, c) {
+  const v = l[c.k];
+  if (c.k === '金額') return fmtMoney(l.金額, dec());
+  if (c.k === '毛利%') { const m = marginPct(l); return m === null ? '' : m.toFixed(1) + '%'; }
+  if (c.k === '項次') return v || '';
+  if (c.t === 'num') return fmtN(num(v), c.max || 3);
+  return v === null || v === undefined ? '' : String(v);
+}
+
+function buildLineTr(l, i) {
+  const lk = isLocked();
+  const tr = document.createElement('tr');
+  tr.dataset.i = i;
+  if (i === selLine) tr.classList.add('selected');
+
+  const tdn = document.createElement('td');
+  tdn.className = 'row-num-td'; tdn.textContent = i + 1;
+  tdn.addEventListener('mousedown', () => selectLine(i));
+  tr.appendChild(tdn);
+
+  LCOLS.forEach(c => {
+    const td = document.createElement('td');
+    let inp;
+    if (c.t === 'sel') {
+      inp = document.createElement('select');
+      inp.innerHTML = '<option value="1">1.總數</option><option value="2">2.數量</option>';
+      inp.value = l.計價基準 || '1';
+      inp.disabled = lk;
+      inp.addEventListener('change', () => onLineInput(i, c.k, inp.value, inp));
+    } else {
+      inp = document.createElement('input');
+      inp.type = c.t === 'date' ? 'date' : 'text';
+      if (c.t === 'num' || c.t === 'calc') inp.classList.add('num');
+      if (c.t === 'num') inp.inputMode = 'decimal';
+      inp.value = cellText(l, c);
+      if (c.t === 'calc') { td.classList.add('calc'); inp.readOnly = true; inp.tabIndex = -1; }
+      else if (lk) inp.disabled = true;
+      if (c.k === '毛利%' && (marginPct(l) || 0) < 0) inp.classList.add('neg');
+      if (c.t === 'date') inp.classList.toggle('empty', !inp.value);
+      if (c.t !== 'calc') {
+        inp.addEventListener('input', () => onLineInput(i, c.k, inp.value, inp));
+        if (c.t === 'date') inp.addEventListener('change', () => { inp.classList.toggle('empty', !inp.value); onLineInput(i, c.k, inp.value, inp); });
+        if (c.t === 'num') {
+          inp.addEventListener('focus', () => { const n = num(lines[i][c.k]); inp.value = n === 0 ? '' : String(n); inp.select(); });
+          inp.addEventListener('blur',  () => { inp.value = cellText(lines[i], c); });
+        }
+        if (c.k === '型號') {
+          inp.addEventListener('change', () => onModelTyped(i, inp.value));
+          inp.addEventListener('dblclick', () => openItemLookup(i));
+        }
+        inp.addEventListener('keydown', e => onLineKey(e, i, c));
+      }
+    }
+    inp.dataset.col = c.k;
+    inp.addEventListener('focus', () => selectLine(i));
+    td.appendChild(inp);
+    tr.appendChild(td);
+  });
+  return tr;
+}
+
+function selectLine(i) {
+  selLine = i;
+  document.querySelectorAll('#lines-tbody tr').forEach(tr => tr.classList.toggle('selected', +tr.dataset.i === i));
+}
+
+function lineInput(i, col) {
+  return document.querySelector(`#lines-tbody tr[data-i="${i}"] [data-col="${col}"]`);
+}
+
+// 欄位輸入 → 更新資料 → 只刷新受影響的計算欄（不重繪整列，避免游標跳掉）
+function onLineInput(i, col, val, srcEl) {
+  const l = lines[i]; if (!l) return;
+  const c = LCOLS.find(x => x.k === col);
+  l[col] = (c && c.t === 'num') ? num(val) : val;
+  if ((col === '數量' || col === '單位重') && num(l.單位重) > 0) l.總數 = rnd(num(l.數量) * num(l.單位重), 3);
+  calcLine(l);
+  markDirty();
+  ['總數', '金額', '毛利%'].forEach(k => {
+    const el = lineInput(i, k);
+    if (!el || el === srcEl) return;
+    el.value = cellText(l, LCOLS.find(x => x.k === k));
+    if (k === '毛利%') el.classList.toggle('neg', (marginPct(l) || 0) < 0);
+  });
+  recalcTotals();
+}
+
+function onLineKey(e, i, c) {
+  if (e.isComposing || e.keyCode === 229) return;       // 注音/拼音選字中的 Enter 不處理
+  if (e.key === 'F2' && c.f2) { e.preventDefault(); openItemLookup(i); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter' || (e.key === 'ArrowDown' && c.t !== 'date')) {
+    e.preventDefault();
+    if (i + 1 >= lines.length) {
+      if (e.key !== 'Enter' || isLocked()) return;
+      addLine(c.k);
+    } else focusCell(i + 1, c.k);
+  } else if (e.key === 'ArrowUp' && c.t !== 'date') {
+    e.preventDefault();
+    if (i > 0) focusCell(i - 1, c.k);
+  }
+}
+
+function focusCell(i, col) {
+  const el = lineInput(i, col);
+  if (el) { el.focus(); if (el.select && el.type !== 'date') el.select(); el.scrollIntoView({ block: 'nearest' }); }
+}
+
+function addLine(focusCol) {
+  if (isLocked()) return;
+  lines.push(newLine());
+  markDirty();
+  renderLines();
+  const i = lines.length - 1;
+  selLine = i;
+  setTimeout(() => focusCell(i, typeof focusCol === 'string' ? focusCol : '型號'), 0);
+}
+
+function delLine() {
+  if (isLocked()) return;
+  if (selLine < 0 || !lines[selLine]) { toast('請先點選要刪除的明細列'); return; }
+  const [rm] = lines.splice(selLine, 1);
+  if (rm._saved) deletedIds.push(rm.序號);
+  selLine = Math.min(selLine, lines.length - 1);
+  markDirty(); renderLines();
+}
+
+function moveLine(dir) {
+  if (isLocked()) return;
+  const j = selLine + dir;
+  if (selLine < 0 || j < 0 || j >= lines.length) return;
+  [lines[selLine], lines[j]] = [lines[j], lines[selLine]];
+  lines.forEach((l, k) => { l.項次 = (k + 1) * 10; });
+  selLine = j; markDirty(); renderLines();
+}
+
+// ==========================================
+//  F2 查詢（型號 / 客戶）
+// ==========================================
+let LK = { rows: [], cols: [], onPick: null, view: [], idx: 0, empty: '' };
+
+function openLookup(opt) {
+  LK = { rows: opt.rows, cols: opt.cols, onPick: opt.onPick, view: [], idx: 0, empty: opt.empty || '無資料' };
+  $('lookup-title').textContent = opt.title;
+  $('lookup-search').value = '';
+  renderLookup();
+  openModal('lookup-modal');
+  $('lookup-search').focus();                 // 同步聚焦：視窗一開就能直接打字，不會打進後面的欄位
+}
+
+function renderLookup() {
+  const term = $('lookup-search').value.trim().toLowerCase();
+  const all = term ? LK.rows.filter(r => LK.cols.some(c => String(g(r, c)).toLowerCase().includes(term))) : LK.rows;
+  LK.view = all.slice(0, 300); LK.idx = 0;
+  $('lookup-thead').innerHTML = LK.cols.map(c => `<th>${esc(c)}</th>`).join('');
+  const tb = $('lookup-tbody');
+  tb.innerHTML = '';
+  if (!LK.view.length) {
+    tb.innerHTML = `<tr><td colspan="${LK.cols.length}" class="no-data">${esc(LK.rows.length ? '沒有符合的資料' : LK.empty)}</td></tr>`;
+  } else {
+    LK.view.forEach((r, k) => {
+      const tr = document.createElement('tr');
+      if (k === 0) tr.classList.add('selected');
+      tr.innerHTML = LK.cols.map(c => `<td>${esc(g(r, c))}</td>`).join('');
+      tr.addEventListener('click', () => pickLookup(k));
+      tb.appendChild(tr);
+    });
+  }
+  $('lookup-note').textContent = all.length > 300
+    ? `僅顯示前 300 筆（共 ${all.length} 筆），請輸入關鍵字縮小範圍`
+    : `共 ${all.length} 筆 · 點擊列或按 Enter 選取`;
+}
+
+function moveLookup(d) {
+  if (!LK.view.length) return;
+  LK.idx = Math.max(0, Math.min(LK.view.length - 1, LK.idx + d));
+  const rows = $('lookup-tbody').children;
+  [...rows].forEach((tr, k) => tr.classList.toggle('selected', k === LK.idx));
+  if (rows[LK.idx]) rows[LK.idx].scrollIntoView({ block: 'nearest' });
+}
+
+function pickLookup(k) {
+  const row = LK.view[k];
+  if (!row) return;
+  const cb = LK.onPick;
+  closeModal('lookup-modal');
+  cb && cb(row);
+}
+
+async function ensureItems() {
+  if (itemsCache) return itemsCache;
+  itemsCache = await DB.items();
+  return itemsCache;
+}
+async function ensureCustomers() {
+  if (custCache) return custCache;
+  custCache = await DB.customers();
+  return custCache;
+}
+
+async function openItemLookup(i) {
+  if (isLocked()) return;
+  let rows = [];
+  try { rows = await ensureItems(); }
+  catch (e) { toast('讀取庫存主檔失敗：' + e.message + '（可直接手動輸入）', 'error', 4000); }
+  openLookup({
+    title: 'F2 型號查詢 ─ 庫存主檔',
+    cols: ['型號', '品名規格', '類別', '單位', '售價'],
+    rows, empty: `庫存主檔（${CFG.t1}）沒有資料，可直接手動輸入品項`,
+    onPick: item => { applyItem(i, item, true); focusCell(i, '數量'); },
+  });
+}
+
+// 把庫存主檔資料帶入明細列。force=false（手打型號）時只補空欄位，不蓋掉使用者已填的內容
+function applyItem(i, item, force) {
+  const l = lines[i]; if (!l) return;
+  const fresh = !num(l.單價) && !num(l.數量) && !num(l.總數);   // 要在帶入價格之前判斷
+  const setIf = (k, v, isNum) => {
+    const empty = isNum ? !num(l[k]) : !String(l[k]).trim();
+    if (force || empty) l[k] = isNum ? num(v) : (v === null || v === undefined ? '' : String(v));
+  };
+  l.型號 = String(g(item, '型號'));
+  setIf('品名規格', g(item, '品名規格'));
+  setIf('單位', g(item, '單位'));
+  ['厚度', '寬度', '長度', '單位重'].forEach(k => setIf(k, g(item, k), true));
+  if (num(g(item, '售價')) > 0) setIf('單價', g(item, '售價'), true);
+  if (num(g(item, '進價')) > 0) setIf('成本單價', g(item, '進價'), true);
+  // 計價基準永遠有值（預設 1），所以只在「查詢帶入」或這列還是全新（沒填價格/數量）時才跟著庫存設定
+  if (force || fresh) l.計價基準 = String(g(item, '成本基準')) === '2' ? '2' : '1';
+  if (num(l.單位重) > 0 && num(l.數量) > 0) l.總數 = rnd(num(l.數量) * num(l.單位重), 3);
+  calcLine(l);
+  markDirty();
+  renderLines();
+  selectLine(i);
+}
+
+async function onModelTyped(i, val) {
+  const key = String(val).trim();
+  if (!key || !lines[i]) return;
+  try {
+    const items = await ensureItems();
+    const hit = items.find(x => String(g(x, '型號')).toLowerCase() === key.toLowerCase());
+    if (hit) { applyItem(i, hit, false); toast(`已帶入 ${g(hit, '型號')} 的品名與價格`, 'info', 1800); }
+  } catch (e) { /* 查不到就維持手動輸入 */ }
+}
+
+const CUST_MAP = {
+  公司編號: ['公司編號', '客戶編號'],
+  客戶名稱: ['公司全名', '公司名稱', '客戶名稱', '公司簡稱'],
+  連絡人:   ['連絡人', '聯絡人'],
+  連絡電話: ['連絡電話', '聯絡電話', '電話', '電話一'],
+  傳真號碼: ['傳真號碼', '傳真'],
+  公司地址: ['公司地址', '地址', '送貨地址'],
+  統一編號: ['統一編號', '統編'],
+  交易條件: ['交易條件', '付款條件'],
+};
+function pickCol(row, names) {
+  for (const n of names) if (row[n] !== null && row[n] !== undefined && String(row[n]).trim() !== '') return String(row[n]);
+  return '';
+}
+function custView(row) {
+  const o = {};
+  Object.keys(CUST_MAP).forEach(k => { o[k] = pickCol(row, CUST_MAP[k]); });
+  return o;
+}
+function applyCustomer(row, force) {
+  const v = custView(row);
+  Object.keys(CUST_MAP).forEach(k => {
+    if (!v[k] && k !== '公司編號') return;               // 客戶資料沒有的欄位不要清掉已填內容
+    if (force || !String(cur[k] || '').trim()) cur[k] = v[k];
+  });
+  markDirty(); fillHeader();
+}
+
+async function openCustLookup() {
+  if (isLocked()) return;
+  let rows = [];
+  try { rows = (await ensureCustomers()).map(custView); }
+  catch (e) { toast('讀取客戶資料失敗：' + e.message + '（可直接手動輸入）', 'error', 4000); }
+  openLookup({
+    title: 'F2 客戶查詢',
+    cols: ['公司編號', '客戶名稱', '連絡人', '連絡電話'],
+    rows, empty: `客戶資料（${CFG.tc}）沒有資料或尚未建立，可直接輸入客戶名稱`,
+    onPick: r => { applyCustomer(r, true); $('h_客戶名稱').focus(); },
+  });
+}
+
+async function onCustCodeTyped(val) {
+  const key = String(val).trim().toLowerCase();
+  if (!key) return;
+  try {
+    const rows = (await ensureCustomers()).map(custView);
+    const hit = rows.find(r => r.公司編號.toLowerCase() === key);
+    if (hit) { applyCustomer(hit, false); toast('已帶入客戶資料', 'info', 1800); }
+  } catch (e) { /* 手動輸入 */ }
+}
+
+// ==========================================
+//  清單
+// ==========================================
+const QCOLS = [
+  ['報價單號', 110], ['日期', 100], ['有效期限', 100], ['公司編號', 70], ['客戶名稱', 200], ['案名', 150],
+  ['狀態', 90], ['未稅金額', 90, true], ['稅額', 80, true], ['含稅金額', 96, true], ['業務編號', 70],
+  ['轉訂單單號', 100], ['備註', 160],
+];
+function renderList() {
+  const thead = $('list-thead'), tb = $('list-tbody');
+  thead.innerHTML = '<th class="row-num-td">#</th>' + QCOLS.map(c => `<th style="min-width:${c[1]}px">${c[0]}</th>`).join('');
+  const list = filteredQuotes();
+  tb.innerHTML = '';
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="${QCOLS.length + 1}" class="no-data">${quotes.length ? '沒有符合條件的報價單' : '尚無報價單'}</td></tr>`;
+    updateRowCount();
+    return;
+  }
+  list.forEach((q, i) => {
+    const tr = document.createElement('tr');
+    tr.dataset.no = q.報價單號;
+    if (q.報價單號 === listSel) tr.classList.add('selected');
+    const od = isOverdue(q), d = decOf(q.幣別編號);
+    const cells = QCOLS.map(([k, , right]) => {
+      const td = document.createElement('td');
+      let v = g(q, k);
+      if (right) td.className = 'r';
+      if (k === '日期' || k === '有效期限') {
+        v = fmtROC(normDate(v));
+        if (k === '有效期限' && od) td.classList.add('overdue');
+      } else if (k === '狀態') {
+        td.className = 'st-' + q.狀態;
+        td.textContent = `${q.狀態}.${STATUS[q.狀態] || ''}`;
+        if (od) { const s = document.createElement('span'); s.className = 'overdue'; s.textContent = ' 逾期'; td.appendChild(s); }
+        return td;
+      } else if (right) v = fmtMoney(v, d);
+      td.textContent = v;
+      return td;
+    });
+    const tdn = document.createElement('td');
+    tdn.className = 'row-num-td'; tdn.textContent = i + 1;
+    tr.appendChild(tdn);
+    cells.forEach(td => tr.appendChild(td));
+    tr.addEventListener('click', () => {
+      listSel = q.報價單號;
+      document.querySelectorAll('#list-tbody tr').forEach(t => t.classList.toggle('selected', t === tr));
+    });
+    tr.addEventListener('dblclick', () => openQuote(q.報價單號));
+    tb.appendChild(tr);
+  });
+  updateRowCount();
+}
+function clearFilter() {
+  ['flt-kw', 'flt-st', 'flt-d1', 'flt-d2'].forEach(id => { $(id).value = ''; });
+  renderList();
+}
+function openSelected() {
+  if (!listSel) { toast('請先在清單中點選一張報價單'); return; }
+  openQuote(listSel);
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  ['lines', 'terms', 'list'].forEach(t => {
+    $('stab_' + t).classList.toggle('active', t === tab);
+    $('panel_' + t).classList.toggle('active', t === tab);
+  });
+  if (tab === 'list') renderList();
+}
+
+// ==========================================
+//  匯出 CSV（目前篩選的清單）
+// ==========================================
+function exportCsv() {
+  const list = filteredQuotes();
+  if (!list.length) { toast('沒有可匯出的資料'); return; }
+  const cols = ['報價單號','日期','有效期限','公司編號','客戶名稱','連絡人','連絡電話','案名','客戶單號','業務編號',
+                '幣別編號','稅金狀況','稅金','狀態','未稅金額','稅額','含稅金額','轉訂單單號','備註'];
+  const cell = v => { const s = String(v === null || v === undefined ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = list.map(q => cols.map(c => cell(c === '狀態' ? `${q.狀態}.${STATUS[q.狀態] || ''}` : g(q, c))).join(','));
+  const csv = '﻿' + cols.join(',') + '\r\n' + rows.join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `報價單清單_${todayISO().replace(/-/g, '')}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`已匯出 ${list.length} 筆`, 'ok');
+}
+
+// ==========================================
+//  預覽 / 列印
+// ==========================================
+function buildSheet() {
+  const h = cur, d = dec(), t = computeTotals();
+  const ntd = d === 0;
+  const live = lines.filter(l => !isBlankLine(l));
+  const co = [CFG.coAddr, CFG.coTel && ('電話：' + CFG.coTel), CFG.coFax && ('傳真：' + CFG.coFax),
+              CFG.coTax && ('統編：' + CFG.coTax)].filter(Boolean).join('　');
+  const meta = [
+    ['報價單號', h.報價單號 || '（尚未儲存）'], ['報價日期', fmtROC(h.日期)],
+    ['有效期限', fmtROC(h.有效期限)], ['業務', h.業務編號],
+  ];
+  const cust = [
+    ['客戶名稱', h.客戶名稱], ['統一編號', h.統一編號], ['連絡人', h.連絡人], ['連絡電話', h.連絡電話],
+    ['傳真', h.傳真號碼], ['客戶單號', h.客戶單號], ['公司地址', h.公司地址], ['案名', h.案名],
+  ].filter(x => String(x[1] || '').trim());
+  const rows = live.map((l, i) => {
+    const size = [l.厚度, l.寬度, l.長度].map(num).filter(Boolean).map(x => fmtN(x, 3)).join(' × ');
+    const unitLbl = l.計價基準 === '2' ? (l.單位 || '') : 'KG';
+    const note = [l.交貨日期 && ('交期 ' + fmtROC(l.交貨日期)), l.備註].filter(Boolean).join('；');
+    return `<tr>
+      <td class="c">${i + 1}</td>
+      <td>${esc(l.品名規格 || l.型號)}${l.型號 && l.品名規格 ? `<span class="sub">${esc(l.型號)}</span>` : ''}</td>
+      <td>${esc(size)}</td>
+      <td class="r">${esc(fmtN(num(l.數量), 3))}${l.單位 ? ' ' + esc(l.單位) : ''}</td>
+      <td class="r">${num(l.總數) ? esc(fmtN(num(l.總數), 3)) : ''}</td>
+      <td class="r">${esc(fmtN(num(l.單價), 4) || '0')}<span class="sub">/${esc(unitLbl)}</span></td>
+      <td class="r">${esc(fmtMoney(l.金額, d))}</td>
+      <td>${esc(note)}</td></tr>`;
+  }).join('');
+  const cur$ = h.幣別編號 || 'NTD';
+  let totRows;
+  if (h.稅金狀況 === '3') {
+    totRows = `<tr class="grand"><td>合計（免稅）</td><td class="r">${esc(fmtMoney(t.gross, d))}</td></tr>`;
+  } else {
+    totRows = `<tr><td>未稅金額</td><td class="r">${esc(fmtMoney(t.net, d))}</td></tr>
+      <tr><td>營業稅 ${esc(num(h.稅金))}%${h.稅金狀況 === '2' ? '（內含）' : ''}</td><td class="r">${esc(fmtMoney(t.tax, d))}</td></tr>
+      <tr class="grand"><td>合計（含稅）</td><td class="r">${esc(fmtMoney(t.gross, d))}</td></tr>`;
+  }
+  return `<div class="sheet">
+    <div class="co-name">${esc(CFG.coName)}</div>
+    ${co ? `<div class="co-info">${esc(co)}</div>` : ''}
+    <div class="doc-title">報價單</div>
+    <table class="meta"><tr>${meta.map(([k, v]) => `<td class="k">${esc(k)}：</td><td>${esc(v)}</td>`).join('')}</tr></table>
+    <table class="meta" style="border-top:1px solid #000;border-bottom:1px solid #000;margin-bottom:8px">
+      ${(() => { let s = ''; for (let i = 0; i < cust.length; i += 2) {
+        s += `<tr><td class="k">${esc(cust[i][0])}：</td><td>${esc(cust[i][1])}</td>` +
+             (cust[i + 1] ? `<td class="k">${esc(cust[i + 1][0])}：</td><td>${esc(cust[i + 1][1])}</td>` : '<td></td><td></td>') + '</tr>'; } return s; })()}
+    </table>
+    <table class="items">
+      <thead><tr>
+        <th style="width:38px">項次</th><th>品名規格</th><th style="width:96px">尺寸</th>
+        <th style="width:70px">數量</th><th style="width:74px">總數(KG)</th>
+        <th style="width:84px">單價(${esc(cur$)})</th><th style="width:90px">金額(${esc(cur$)})</th><th style="width:110px">備註 / 交期</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <table class="tot-box">${totRows}</table>
+    ${ntd ? `<div class="cn-amt">${esc(toChineseAmount(t.gross))}</div>` : ''}
+    ${String(h.交易條件 || '').trim() ? `<div class="remark"><b>交易條件：</b>${esc(h.交易條件)}</div>` : ''}
+    ${String(h.備註 || '').trim() ? `<div class="remark"><b>備註：</b>${esc(h.備註)}</div>` : ''}
+    ${String(h.條文 || '').trim() ? `<div class="terms"><b>報價條文</b>\n${esc(h.條文)}</div>` : ''}
+    <div class="sign"><div>報價單位：${esc(CFG.coName)}<br><br>報價人：${esc(h.業務編號)}</div><div>客戶確認簽章：<br><br>日期：</div></div>
+  </div>`;
+}
+
+function openPreview() {
+  if (!cur) return;
+  if (!lines.some(l => !isBlankLine(l))) { alert('請先輸入報價明細再預覽'); return; }
+  if (dirty) setStatus('預覽的是目前畫面上的內容（尚未儲存）');
+  $('pv-body').innerHTML = buildSheet();
+  openModal('preview-modal');
+}
+
+// ==========================================
+//  SETTINGS
+// ==========================================
+function openSettings() {
+  const set = (id, v) => { $(id).value = v; };
+  set('cfg-url', CFG.url); set('cfg-key', CFG.key);
+  set('cfg-tq1', CFG.tq1); set('cfg-tq2', CFG.tq2); set('cfg-tc', CFG.tc);
+  set('cfg-t1', CFG.t1); set('cfg-to1', CFG.to1); set('cfg-to2', CFG.to2);
+  set('cfg-days', CFG.days); set('cfg-rate', CFG.rate); set('cfg-terms', CFG.terms);
+  set('cfg-co-name', CFG.coName); set('cfg-co-addr', CFG.coAddr); set('cfg-co-tel', CFG.coTel);
+  set('cfg-co-fax', CFG.coFax); set('cfg-co-tax', CFG.coTax);
+  openModal('settings-modal');
+}
+
+function saveSettings() {
+  const v = id => $(id).value.trim();
+  CFG.url = v('cfg-url'); CFG.key = v('cfg-key');
+  CFG.tq1 = v('cfg-tq1') || 'quotation_master'; CFG.tq2 = v('cfg-tq2') || 'quotation_detail';
+  CFG.tc = v('cfg-tc') || 'customer_master'; CFG.t1 = v('cfg-t1') || 'inventory_master';
+  CFG.to1 = v('cfg-to1') || 'sales_order'; CFG.to2 = v('cfg-to2') || 'sales_order_detail';
+  CFG.days = parseInt(v('cfg-days'), 10) || 30;
+  CFG.rate = v('cfg-rate') === '' ? '5' : String(num(v('cfg-rate')));
+  CFG.terms = $('cfg-terms').value;
+  CFG.coName = v('cfg-co-name'); CFG.coAddr = v('cfg-co-addr'); CFG.coTel = v('cfg-co-tel');
+  CFG.coFax = v('cfg-co-fax'); CFG.coTax = v('cfg-co-tax');
+  const store = { erp_url: CFG.url, erp_key: CFG.key, erp_tq1: CFG.tq1, erp_tq2: CFG.tq2, erp_tc: CFG.tc,
+    erp_t1: CFG.t1, erp_to1: CFG.to1, erp_to2: CFG.to2, erp_qt_days: CFG.days, erp_qt_rate: CFG.rate,
+    erp_qt_terms: CFG.terms, erp_co_name: CFG.coName, erp_co_addr: CFG.coAddr, erp_co_tel: CFG.coTel,
+    erp_co_fax: CFG.coFax, erp_co_tax: CFG.coTax };
+  Object.entries(store).forEach(([k, val]) => localStorage.setItem(k, val));
+  initSB();
+  closeModal('settings-modal');
+  refreshAll();
+  toast('設定已儲存（新設定的預設值/條文用於之後新增的報價單）', 'ok', 3200);
+}
+
+async function testConn() {
+  const url = $('cfg-url').value.trim(), key = $('cfg-key').value.trim();
+  const t1 = $('cfg-tq1').value.trim() || 'quotation_master', t2 = $('cfg-tq2').value.trim() || 'quotation_detail';
+  if (!url || !key) { alert('請先填入 URL 與 Key'); return; }
+  try {
+    const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
+    const r1 = await sb.from(t1).select('*', { count: 'exact', head: true });
+    if (r1.error) throw new Error(`${t1}：${r1.error.message}`);
+    const r2 = await sb.from(t2).select('*', { count: 'exact', head: true });
+    if (r2.error) throw new Error(`${t2}：${r2.error.message}`);
+    alert(`✅ 連線成功！\n${t1}：${r1.count ?? '?'} 筆\n${t2}：${r2.count ?? '?'} 筆`);
+  } catch (e) {
+    alert('❌ 連線失敗：\n' + (e.message || e) + '\n\n請確認：\n1. URL/Key 是否正確\n2. 是否已執行 sql/quotation.sql 建立資料表\n3. RLS 是否允許 anon 存取');
+  }
+}
+
+// ==========================================
+//  EVENTS & INIT
+// ==========================================
+HEADER_EL().forEach(el => {
+  const col = el.dataset.h;
+  const onEdit = () => onHeaderEdit(col, el.value);
+  el.addEventListener('input', onEdit);
+  el.addEventListener('change', onEdit);
+});
+$('h_公司編號').addEventListener('change', e => onCustCodeTyped(e.target.value));
+$('h_公司編號').addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); openCustLookup(); } });
+$('h_客戶名稱').addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); openCustLookup(); } });
+
+$('lookup-search').addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveLookup(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveLookup(-1); }
+  else if (e.key === 'Enter') { e.preventDefault(); pickLookup(LK.idx); }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') ['lookup-modal', 'settings-modal', 'preview-modal'].forEach(closeModal);
+  if (e.ctrlKey && !e.shiftKey && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); saveQuote(); }
+    else if (k === 'n') { e.preventDefault(); newQuote(); }
+    else if (k === 'p') { e.preventDefault(); openPreview(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (currentTab === 'lines') addLine(); }
+  }
+});
+['lookup-modal', 'settings-modal', 'preview-modal'].forEach(id => {
+  $(id).addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(id); });
+});
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+window.addEventListener('load', async () => {
+  renderLinesHead();
+  const connected = initSB();
+  if (!connected) {
+    initDemo();
+    setBanner('⚠ 目前為示範模式（未連線 Supabase），儲存只會保留在此頁面的記憶體中。請按右上角【⚙ 連線設定】輸入資料庫資訊。');
+  }
+  newQuote(true);
+  await refreshAll();
+  if (!connected) setStatus('⚠ 示範模式：已載入 ' + quotes.length + ' 張範例報價單');
+  updateRowCount();
+});
+</script>
+</body>
+</html>
