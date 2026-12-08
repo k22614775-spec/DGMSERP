@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="UTF-8"><title>誼冠鋼品 ERP - 報價系統</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font:12px 'Microsoft YaHei',Arial,sans-serif;background:#d4d0c8;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+.bar{display:flex;gap:4px;align-items:center;padding:3px 4px;border-bottom:1px solid #808080;flex-wrap:wrap}
+button{font:inherit;padding:2px 10px;background:#d4d0c8;border:1px solid;border-color:#fff #404040 #404040 #fff;cursor:pointer}
+input,select,textarea{font:inherit;padding:1px 3px;border:1px solid #808080;background:#fff}
+#main{flex:1;display:flex;min-height:0}
+#list{width:230px;overflow:auto;background:#fff;border-right:1px solid #808080}
+#list div{padding:3px 6px;border-bottom:1px solid #e0e0e0;cursor:pointer}
+#list div.sel{background:#000080;color:#fff}#list small{display:block;opacity:.7}
+#doc{flex:1;overflow:auto;padding:8px;background:#ece9d8}
+.hdr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px}
+.hdr label{display:block;color:#333}.hdr input,.hdr select{width:100%}.span2{grid-column:span 2}.span4{grid-column:span 4}
+.req{color:#c00}
+table{border-collapse:collapse;width:100%;margin-top:8px;background:#fff}
+th{background:#d4d0c8;border:1px solid #808080;padding:2px 4px}
+td{border:1px solid #c0c0c0;padding:0}td input{width:100%;border:0;padding:3px}
+td.n input{text-align:right}td.amt{text-align:right;padding:3px 6px;background:#f4f4f4}
+.tot{margin-top:8px;display:flex;justify-content:flex-end;gap:18px;font-size:13px}
+#status{padding:2px 6px;border-top:1px solid #808080;display:flex;gap:12px}
+#st.ok{color:#060}#st.err{color:#c00}
+.pop{position:fixed;background:#fff;border:1px solid #000;max-height:220px;overflow:auto;z-index:9;box-shadow:2px 2px 4px #0006}
+.pop div{padding:2px 8px;cursor:pointer;white-space:nowrap}.pop div:hover{background:#000080;color:#fff}
+@media print{.bar,#list,#status,.noprint{display:none!important}#doc{background:#fff}html,body{overflow:visible}}
+</style></head><body><div id="app">
+<div class="bar">
+  <button onclick="newQuote()">新增報價單</button>
+  <button onclick="save()">儲存到雲端</button>
+  <button onclick="copyQuote()">複製</button>
+  <button onclick="del()">刪除</button>
+  <button onclick="window.print()">列印</button>
+  <span style="flex:1"></span>
+  <select id="fs" onchange="loadList()"><option value="">全部狀態</option><option>草稿</option><option>已送出</option><option>已成交</option><option>作廢</option></select>
+  <input id="fq" placeholder="搜尋單號/客戶" oninput="loadList()" style="width:150px">
+</div>
+<div id="main"><div id="list"></div><div id="doc"></div></div>
+<div id="status"><span id="st">未連線</span><span id="msg"></span></div></div>
+<script>
+const DEFAULT_URL='https://odivpktrlmqaoyvsnncg.supabase.co';
+const DEFAULT_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaXZwa3RybG1xYW95dnNubmNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMjM4NDcsImV4cCI6MjA5MzY5OTg0N30.9jce1gb4eBZ-512aNcKXvtY0Flqwp0QDX5mLOsh4rMg';
+const SB=window.supabase.createClient(localStorage.erp_url||DEFAULT_URL,localStorage.erp_key||DEFAULT_KEY,{auth:{persistSession:false}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const msg=t=>$('msg').textContent=t;
+const st=(t,c)=>{$('st').textContent=t;$('st').className=c||''};
+const today=()=>new Date().toISOString().slice(0,10);
+const TAX={'外加5%':.05,'內含5%':0,'免稅':0};
+let Q=null, isNew=true, list=[];
+
+async function nextNo(){
+  const p='Q'+today().replace(/-/g,'');
+  const{data}=await SB.from('quotes').select('報價單號').like('報價單號',p+'%').order('報價單號',{ascending:false}).limit(1);
+  const n=data&&data[0]?parseInt(data[0].報價單號.slice(p.length))+1:1;
+  return p+String(n).padStart(3,'0');
+}
+async function newQuote(){
+  Q={報價單號:await nextNo().catch(()=>'Q'+today().replace(/-/g,'')+'001'),日期:today(),有效期限:new Date(Date.now()+30*864e5).toISOString().slice(0,10),
+     稅金狀況:'外加5%',付款條件:'月結30天',狀態:'草稿',items:[blank(1)]};
+  isNew=true;draw();
+}
+const blank=n=>({項次:n,型號:'',品名規格:'',單位:'',數量:'',單價:'',備註:''});
+async function loadList(){
+  let q=SB.from('quotes').select('報價單號,日期,公司名稱,總計,狀態').order('報價單號',{ascending:false}).limit(300);
+  if($('fs').value)q=q.eq('狀態',$('fs').value);
+  const k=$('fq').value.trim().replace(/[,()]/g,'');
+  if(k)q=q.or('報價單號.ilike.%'+k+'%,公司名稱.ilike.%'+k+'%');
+  const{data,error}=await q;
+  if(error){st('連線失敗','err');msg(/does not exist|schema cache/.test(error.message)?'請先在 Supabase 執行 sql/schema.sql':error.message);return}
+  list=data;st('已連線 · 雲端 '+data.length+' 張','ok');
+  $('list').innerHTML=data.map(r=>'<div class="'+(Q&&Q.報價單號===r.報價單號?'sel':'')+'" onclick="openQ(\''+r.報價單號+'\')">'+r.報價單號+' ['+r.狀態+']<small>'+esc(r.公司名稱||'(未填客戶)')+' · '+Number(r.總計||0).toLocaleString()+'</small></div>').join('')||'<div>（尚無報價單）</div>';
+}
+async function openQ(no){
+  const[h,d]=await Promise.all([SB.from('quotes').select('*').eq('報價單號',no).single(),SB.from('quote_items').select('*').eq('報價單號',no).order('項次')]);
+  if(h.error){msg(h.error.message);return}
+  Q=h.data;Q.items=d.data||[];if(!Q.items.length)Q.items=[blank(1)];isNew=false;draw();loadList();
+}
+const F=(k,l,cls,t='text',req)=>'<div class="'+(cls||'')+'"><label>'+l+(req?'<span class="req"> *</span>':'')+'</label><input type="'+t+'" value="'+esc(Q[k])+'" oninput="Q[\''+k+'\']=this.value'+(k==='公司名稱'||k==='公司編號'?';cust(this)':'')+'" '+(k==='報價單號'?'readonly':'')+'></div>';
+function draw(){
+  if(!Q){$('doc').innerHTML='<div style="color:#666">選擇左側報價單，或按「新增報價單」</div>';return}
+  $('doc').innerHTML='<div class="hdr">'+F('報價單號','報價單號')+F('日期','日期','','date')+F('有效期限','有效期限','','date')+
+    '<div><label>狀態</label><select onchange="Q.狀態=this.value">'+['草稿','已送出','已成交','作廢'].map(s=>'<option'+(Q.狀態===s?' selected':'')+'>'+s+'</option>').join('')+'</select></div>'+
+    F('公司編號','公司編號')+F('公司名稱','客戶名稱（輸入可查雲端客戶）','span2','text',1)+F('連絡人','連絡人')+
+    F('電話','電話')+F('地址','地址','span2')+F('業務編號','業務編號')+
+    F('付款條件','付款條件')+F('交易條件','交易條件')+
+    '<div><label>稅金</label><select onchange="Q.稅金狀況=this.value;calc()">'+Object.keys(TAX).map(s=>'<option'+(Q.稅金狀況===s?' selected':'')+'>'+s+'</option>').join('')+'</select></div>'+
+    F('備註','備註','span4')+'</div>'+
+    '<table><thead><tr><th>項次</th><th>型號</th><th>品名規格</th><th>單位</th><th>數量</th><th>單價</th><th>金額</th><th>備註</th><th class="noprint"></th></tr></thead><tbody id="tb"></tbody></table>'+
+    '<div class="noprint" style="margin-top:4px"><button onclick="addRow()">＋ 新增明細</button></div>'+
+    '<div class="tot"><span>未稅 <b id="t1"></b></span><span>稅金 <b id="t2"></b></span><span>總計 <b id="t3"></b></span></div>';
+  $('tb').innerHTML=Q.items.map((r,i)=>'<tr><td style="text-align:center;width:36px">'+r.項次+'</td>'+
+    [['型號',''],['品名規格',''],['單位',''],['數量','n'],['單價','n'],['備註','']].map(([k,c],j)=>
+      (j===5?'<td class="amt" id="a'+i+'"></td>':'')+'<td class="'+c+'" style="'+(k==='品名規格'?'width:30%':k==='型號'?'width:14%':'')+'"><input value="'+esc(r[k])+'" oninput="Q.items['+i+'].'+k+'=this.value;'+(k==='型號'?'item(this,'+i+')':'calc()')+'"></td>').join('')+
+    '<td class="noprint" style="width:24px"><button onclick="rm('+i+')" style="padding:0 5px">✕</button></td></tr>').join('');
+  calc();
+}
+const amt=r=>Math.round((+r.數量||0)*(+r.單價||0)*100)/100;
+function calc(){
+  Q.items.forEach((r,i)=>{const e=$('a'+i);if(e)e.textContent=amt(r).toLocaleString()});
+  const s=Q.items.reduce((a,r)=>a+amt(r),0);let net=s,tax=0;
+  if(Q.稅金狀況==='外加5%')tax=Math.round(s*.05);else if(Q.稅金狀況==='內含5%'){net=Math.round(s/1.05);tax=s-net}
+  Q.未稅金額=net;Q.稅金=tax;Q.總計=net+tax;
+  $('t1').textContent=net.toLocaleString();$('t2').textContent=tax.toLocaleString();$('t3').textContent=(net+tax).toLocaleString();
+}
+function addRow(){Q.items.push(blank(Q.items.length+1));draw()}
+function rm(i){Q.items.splice(i,1);if(!Q.items.length)Q.items.push(blank(1));Q.items.forEach((r,k)=>r.項次=k+1);draw()}
+// ── 查詢帶入：客戶（customers）與品項（inventory_master）──
+function pop(el,rowsH,onPick){
+  document.querySelectorAll('.pop').forEach(p=>p.remove());if(!rowsH.length)return;
+  const b=el.getBoundingClientRect(),d=document.createElement('div');d.className='pop';d.style.left=b.left+'px';d.style.top=b.bottom+'px';
+  rowsH.forEach(([label,v])=>{const x=document.createElement('div');x.textContent=label;x.onmousedown=()=>{onPick(v);d.remove()};d.appendChild(x)});
+  document.body.appendChild(d);el.onblur=()=>setTimeout(()=>d.remove(),150);
+}
+let tm;
+function cust(el){clearTimeout(tm);tm=setTimeout(async()=>{
+  const k=el.value.trim().replace(/[,()%]/g,'');if(k.length<1)return;
+  const{data}=await SB.from('customers').select('公司編號,公司名稱,連絡人,電話,公司地址,付款條件,業務編號').or('公司名稱.ilike.%'+k+'%,簡稱.ilike.%'+k+'%,公司編號.ilike.'+k+'%').limit(12);
+  pop(el,(data||[]).map(c=>[c.公司編號+' '+c.公司名稱,c]),c=>{Object.assign(Q,{公司編號:c.公司編號,公司名稱:c.公司名稱,連絡人:c.連絡人||Q.連絡人,電話:c.電話||Q.電話,地址:c.公司地址||Q.地址,付款條件:c.付款條件||Q.付款條件,業務編號:c.業務編號||Q.業務編號});draw()});
+},250)}
+function item(el,i){calc();clearTimeout(tm);tm=setTimeout(async()=>{
+  const k=el.value.trim().replace(/[,()%]/g,'');if(k.length<2)return;
+  const{data}=await SB.from('inventory_master').select('型號,品名規格,單位,售價').or('型號.ilike.%'+k+'%,品名規格.ilike.%'+k+'%').limit(12);
+  pop(el,(data||[]).map(c=>[c.型號+'  '+(c.品名規格||''),c]),c=>{Object.assign(Q.items[i],{型號:c.型號,品名規格:c.品名規格||'',單位:c.單位||'',單價:Q.items[i].單價||c.售價||''});draw()});
+},250)}
+async function save(){
+  if(!Q)return;if(!Q.公司名稱){msg('請填客戶名稱');return}
+  const items=Q.items.filter(r=>r.型號||r.品名規格);if(!items.length){msg('至少要有一筆明細');return}
+  calc();
+  const h={};['報價單號','日期','公司編號','公司名稱','連絡人','電話','地址','有效期限','付款條件','交易條件','稅金狀況','未稅金額','稅金','總計','業務編號','備註','狀態'].forEach(k=>h[k]=Q[k]===''||Q[k]===undefined?null:Q[k]);
+  h.異動時間=new Date().toISOString();
+  try{
+    let r=await SB.from('quotes').upsert(h,{onConflict:'報價單號'});if(r.error)throw r.error;
+    r=await SB.from('quote_items').delete().eq('報價單號',Q.報價單號);if(r.error)throw r.error;
+    r=await SB.from('quote_items').insert(items.map((x,i)=>({報價單號:Q.報價單號,項次:i+1,型號:x.型號||null,品名規格:x.品名規格||null,單位:x.單位||null,數量:+x.數量||0,單價:+x.單價||0,金額:amt(x),備註:x.備註||null})));
+    if(r.error)throw r.error;
+    isNew=false;msg('已寫入雲端：'+Q.報價單號);st('已同步','ok');openQ(Q.報價單號);
+  }catch(e){msg('儲存失敗：'+(e.message||e));st('失敗','err')}
+}
+async function copyQuote(){if(!Q)return;const items=Q.items.map(r=>({...r}));await newQuote();Q.items=items;Q.狀態='草稿';draw()}
+async function del(){
+  if(!Q||!confirm('刪除 '+Q.報價單號+'？'))return;
+  if(!isNew){const a=await SB.from('quote_items').delete().eq('報價單號',Q.報價單號),b=await SB.from('quotes').delete().eq('報價單號',Q.報價單號);
+    if(a.error||b.error){msg('刪除失敗');return}}
+  Q=null;draw();loadList();
+}
+draw();loadList();
+</script></body></html>
